@@ -9,6 +9,7 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 ## What Works
 
 - 2026-12-01 — Quick visual check of a worktree's UI against the already-running dev API: `next dev -p 3005` in the worktree's client/ (own `.next/`, copy `.env.local`), but the API's CORS (`config.allowedOrigins`, server/src/app.ts) only admits :3000, so the page shows "Cannot reach the DevDigest engine" — screenshot with headless Chrome `--disable-web-security --user-data-dir=<tmp dir> --virtual-time-budget=15000 --screenshot=…` instead of touching the API config; read-only pages only.
+- 2026-12-01 — To see a worktree's UI next to the running dev stack (:3000/:3001), start its API with `API_PORT=3201 WEB_PORT=3200 tsx --env-file=<main>/server/.env src/server.ts` (env vars set on the command line beat `--env-file`, and WEB_PORT sets CORS) and its web with `NEXT_PUBLIC_API_BASE=http://localhost:3201 next dev -p 3200`; the worktree has its own `client/.next`, so no scratch copy is needed — `server/src/platform/config.ts` `allowedOrigins` — use this for read-only checks; it points at the dev DB, so don't mutate.
 
 - 2026-11-30 — Without `agent-browser`, a UI flow (incl. file upload via `DOM.setFileInputFiles`) can be driven in headless Chrome over CDP with Node 22's built-in `WebSocket`, no new dependency; a second `next dev` in `client/` would share `.next/` with a running dev server — run it from a scratch copy of `client/` (symlinked `node_modules`) against an isolated API/DB on the `scripts/e2e.sh` ports — do this to keep test data out of the dev DB.
 
@@ -31,6 +32,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-11-20 — `vendor/shared` differs from the server copy in 5 files (adapters, eval-ci, knowledge, productionize, trace) — check with `diff -r server/src/vendor/shared client/src/vendor/shared`.
 
 ## Tool & Library Notes
+
+- 2026-12-01 — Tailwind 4 preflight is loaded globally, so plain `ul`/`ol`/`h1`–`h3` have no bullets, numbers or heading sizes (numbered skill steps rendered as unmarked lines) — `vendor/ui/primitives/Markdown.tsx` now styles them in `components` — when rendering other raw HTML elements, give them explicit inline styles.
 
 - 2026-11-30 — Not every messages file survives a JSON rewrite: `messages/en/runs.json` does not round-trip byte-exact with `json.dumps(indent=2)`, while `agents.json` and `skills.json` do — `messages/en/*.json` — compare the dump with the raw file before rewriting; if it differs, make a targeted text insert.
 
