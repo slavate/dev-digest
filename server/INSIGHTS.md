@@ -26,6 +26,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Tool & Library Notes
 
+- 2026-12-01 — In a fresh git worktree `pnpm typecheck` in `server/` fails with `TS2307 Cannot find module 'openai' / 'zod'` and `TS2322 'unknown' is not assignable to 'T'` in `reviewer-core/src/llm/*` and `adapters/llm/*` — not your change: `reviewer-core/` (npm) has no `node_modules` in the worktree — run `npm ci` in `reviewer-core/` (and `pnpm install` in `server/`; `pnpm add`/`install` end with `ERR_PNPM_IGNORED_BUILDS` but still write the manifest + lockfile and the tools run) before trusting typecheck; `pnpm exec drizzle-kit generate` then works offline.
+
 - 2026-12-01 — The dev feature model for conventions returned `confidence: 1` for all 18 grounded candidates of slavate/dev-digest, so the "conf" chip and the confidence-desc order carry no signal (the list is effectively sorted by rule text) — `modules/conventions/prompt.ts` `SYSTEM`, `repository.ts` `list` — don't build UI logic (thresholds, default-accept) on confidence until it is calibrated in code or by a stronger model.
 
 - 2026-12-01 — `openrouter` + `deepseek/deepseek-v4-flash` (the dev DB's feature model) returned ~half of the conventions with the rule cut off at the first backtick (`"Use \`"`), schema-valid and with a correctly grounded snippet, so evidence grounding alone let them through — `modules/conventions/helpers.ts` `groundCandidates` / `isCompleteRule` — validate the text fields of cheap-model structured output in code (min words, balanced backticks, dedupe), not just the schema and evidence.

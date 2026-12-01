@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { ConventionCandidate } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { ConventionsService } from './service.js';
@@ -22,15 +23,22 @@ export default async function conventionsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const service = new ConventionsService(app.container);
 
-  app.get('/repos/:id/conventions', { schema: { params: IdParams } }, async (req) => {
-    const { workspaceId } = await getContext(app.container, req);
-    return service.list(workspaceId, req.params.id);
-  });
+  app.get(
+    '/repos/:id/conventions',
+    { schema: { params: IdParams, response: { 200: z.array(ConventionCandidate) } } },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      return service.list(workspaceId, req.params.id);
+    },
+  );
 
   // Expensive: one LLM call per request.
   app.post(
     '/repos/:id/conventions/extract',
-    { schema: { params: IdParams }, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    {
+      schema: { params: IdParams, response: { 200: z.array(ConventionCandidate) } },
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+    },
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
       return service.extract(workspaceId, req.params.id);
@@ -39,16 +47,20 @@ export default async function conventionsRoutes(appBase: FastifyInstance) {
 
   app.patch(
     '/conventions/:id',
-    { schema: { params: IdParams, body: UpdateConventionBody } },
+    { schema: { params: IdParams, body: UpdateConventionBody, response: { 200: ConventionCandidate } } },
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
       return service.update(workspaceId, req.params.id, req.body);
     },
   );
 
-  app.delete('/conventions/:id', { schema: { params: IdParams } }, async (req) => {
+  app.delete(
+    '/conventions/:id',
+    { schema: { params: IdParams, response: { 200: z.object({ ok: z.literal(true) }) } } },
+    async (req) => {
     const { workspaceId } = await getContext(app.container, req);
     await service.delete(workspaceId, req.params.id);
-    return { ok: true };
-  });
+      return { ok: true as const };
+    },
+  );
 }

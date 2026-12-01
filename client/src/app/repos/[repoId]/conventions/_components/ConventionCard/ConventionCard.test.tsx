@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ConventionCandidate } from "@devdigest/shared";
@@ -41,19 +42,20 @@ function setup() {
 describe("ConventionCard", () => {
   it("shows the rule, its evidence and confidence", () => {
     setup();
-    expect(screen.getByText(CANDIDATE.rule)).toBeTruthy();
-    expect(screen.getByText(CANDIDATE.evidence_path)).toBeTruthy();
-    expect(screen.getByText(CANDIDATE.evidence_snippet)).toBeTruthy();
-    expect(screen.getByText("90% conf")).toBeTruthy();
+    expect(screen.getByText(CANDIDATE.rule)).toBeInTheDocument();
+    expect(screen.getByText(CANDIDATE.evidence_path)).toBeInTheDocument();
+    expect(screen.getByText(CANDIDATE.evidence_snippet)).toBeInTheDocument();
+    expect(screen.getByText("90% conf")).toBeInTheDocument();
   });
 
   it("accepts and rejects", async () => {
     const calls = setup();
-    fireEvent.click(screen.getByRole("button", { name: /Accept as Skill/ }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Accept as Skill/ }));
     await waitFor(() =>
       expect(calls).toContainEqual({ method: "PATCH", url: expect.stringMatching(/\/conventions\/c1$/), body: { accepted: true } }),
     );
-    fireEvent.click(screen.getByRole("button", { name: /Reject/ }));
+    await user.click(screen.getByRole("button", { name: /Reject/ }));
     await waitFor(() =>
       expect(calls).toContainEqual({ method: "DELETE", url: expect.stringMatching(/\/conventions\/c1$/), body: undefined }),
     );
@@ -61,12 +63,15 @@ describe("ConventionCard", () => {
 
   it("edits the rule text and saves it trimmed", async () => {
     const calls = setup();
-    fireEvent.click(screen.getByRole("button", { name: /Edit/ }));
-    fireEvent.change(screen.getByRole("textbox", { name: /Rule/ }), { target: { value: "  New rule  " } });
-    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Edit/ }));
+    const box = screen.getByRole("textbox", { name: /Rule/ });
+    await user.clear(box);
+    await user.type(box, "  New rule  ");
+    await user.click(screen.getByRole("button", { name: /Save/ }));
     await waitFor(() =>
       expect(calls).toContainEqual({ method: "PATCH", url: expect.stringMatching(/\/conventions\/c1$/), body: { rule: "New rule" } }),
     );
-    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("textbox")).not.toBeInTheDocument());
   });
 });

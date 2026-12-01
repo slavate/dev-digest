@@ -31,6 +31,42 @@ export function ConventionsView({ repoId }: { repoId: string }) {
   // A failed extraction is toasted globally (mutations always toast).
   const runExtraction = () => extract.mutate();
 
+  function renderList() {
+    if (isLoading) return [0, 1, 2].map((i) => <Skeleton key={i} height={120} />);
+    if (isError) {
+      return (
+        <ErrorState
+          title={t("page.loadError")}
+          body={error instanceof ApiError ? error.message : undefined}
+          onRetry={() => refetch()}
+        />
+      );
+    }
+    if (candidates.length === 0) {
+      return (
+        <EmptyState
+          icon="ListChecks"
+          title={t("page.empty.title")}
+          body={t("page.empty.body")}
+          cta={extract.isPending ? t("page.scanning") : t("page.empty.cta")}
+          onCta={runExtraction}
+          ctaLoading={extract.isPending}
+        />
+      );
+    }
+    return candidates.map((c) => (
+      <ConventionCard
+        key={c.id}
+        repoId={repoId}
+        candidate={c}
+        // shortcut: links the default branch, not the scanned commit — a file moved since the scan 404s.
+        evidenceHref={
+          activeRepo ? githubBlobUrl(activeRepo.full_name, activeRepo.default_branch, c.evidence_path) : undefined
+        }
+      />
+    ));
+  }
+
   if (repoNotFound) {
     return (
       <AppShell crumb={crumb}>
@@ -75,40 +111,7 @@ export function ConventionsView({ repoId }: { repoId: string }) {
         )}
       </div>
 
-      <div style={s.list}>
-        {isLoading ? (
-          [0, 1, 2].map((i) => <Skeleton key={i} height={120} />)
-        ) : isError ? (
-          <ErrorState
-            title={t("page.loadError")}
-            body={error instanceof ApiError ? error.message : undefined}
-            onRetry={() => refetch()}
-          />
-        ) : candidates.length === 0 ? (
-          <EmptyState
-            icon="ListChecks"
-            title={t("page.empty.title")}
-            body={t("page.empty.body")}
-            cta={extract.isPending ? t("page.scanning") : t("page.empty.cta")}
-            onCta={runExtraction}
-            ctaLoading={extract.isPending}
-          />
-        ) : (
-          candidates.map((c) => (
-            <ConventionCard
-              key={c.id}
-              repoId={repoId}
-              candidate={c}
-              // shortcut: links the default branch, not the scanned commit — a file moved since the scan 404s.
-              evidenceHref={
-                activeRepo
-                  ? githubBlobUrl(activeRepo.full_name, activeRepo.default_branch, c.evidence_path)
-                  : undefined
-              }
-            />
-          ))
-        )}
-      </div>
+      <div style={s.list}>{renderList()}</div>
     </AppShell>
   );
 }

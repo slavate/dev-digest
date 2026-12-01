@@ -8,6 +8,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## What Works
 
+- 2026-12-01 — A page-level test can render the real `AppShell` + `RepoProvider` (no `vi.mock` of own components): mock only `next/navigation` (`usePathname` → `/repos/r1/…`, `useRouter` → `{ push }`), add the `shell` messages next to the page's, and let the `fetch` stub answer `/repos` with `[Repo]` and everything else with `[]` — `conventions/_components/ConventionsView/ConventionsView.test.tsx` — copy it for other repo-scoped views instead of mocking `@/lib/repo-context`.
+
 - 2026-12-01 — To check what a run actually sent to the model (e.g. a linked skill in the prompt) from a CDP script: open `/repos/:id/pulls/:n?tab=findings` (tabs are `?tab`, not `role=tab`), click `[aria-label="Open run trace & logs"]`, then click the leaf text "Prompt assembly" and "Skills (dynamic)" inside the drawer — they are `div onClick` headers, not buttons, and a page-wide text match on "Skills" hits the sidebar nav instead — `RunTraceDrawer/_components/TraceSection`, `PromptBlock` — scope selectors to `[role=dialog]`; or read `run_traces.trace->'prompt_assembly'->>'skills'` in the DB.
 
 - 2026-12-01 — Quick visual check of a worktree's UI against the already-running dev API: `next dev -p 3005` in the worktree's client/ (own `.next/`, copy `.env.local`), but the API's CORS (`config.allowedOrigins`, server/src/app.ts) only admits :3000, so the page shows "Cannot reach the DevDigest engine" — screenshot with headless Chrome `--disable-web-security --user-data-dir=<tmp dir> --virtual-time-budget=15000 --screenshot=…` instead of touching the API config; read-only pages only.
@@ -35,6 +37,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-11-20 — `vendor/shared` differs from the server copy in 5 files (adapters, eval-ci, knowledge, productionize, trace) — check with `diff -r server/src/vendor/shared client/src/vendor/shared`.
 
 ## Tool & Library Notes
+
+- 2026-12-01 — jest-dom `toHaveValue(expect.stringContaining(…))` fails even when the textarea contains the text, because it compares with lodash `isEqual`, which ignores asymmetric matchers — a textarea body check in `ConventionsView.test.tsx` — use `toHaveDisplayValue(/regex/)` (and `.not.`), which also avoids casting to `HTMLTextAreaElement`.
 
 - 2026-12-01 — Tailwind 4 preflight is loaded globally, so plain `ul`/`ol`/`h1`–`h3` have no bullets, numbers or heading sizes (numbered skill steps rendered as unmarked lines) — `vendor/ui/primitives/Markdown.tsx` now styles them in `components` — when rendering other raw HTML elements, give them explicit inline styles.
 

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { SkillType } from '@devdigest/shared';
+import { SkillSource, SkillType } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
@@ -27,7 +27,8 @@ const SkillFields = {
 const CreateSkillBody = z.object({
   ...SkillFields,
   enabled: z.boolean().default(true),
-  source: z.enum(['manual', 'imported_file', 'extracted']).default('manual'),
+  // A subset of the shared SkillSource: URL import and community skills have their own flows.
+  source: SkillSource.extract(['manual', 'imported_file', 'extracted']).default('manual'),
 });
 
 const UpdateSkillBody = z.object({ ...SkillFields, enabled: z.boolean() }).partial();

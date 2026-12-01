@@ -78,6 +78,9 @@ export class ConventionsService {
     const read = await Promise.all(
       paths.map((p) => this.container.git.readFile(ref, p).catch(() => '')),
     );
-    return paths.flatMap((p, i) => (read[i] ? [[p, read[i]] as [string, string]] : []));
+    return paths.flatMap<[string, string]>((p, i) => {
+      const content = read[i];
+      return content ? [[p, content]] : [];
+    });
   }
 }
