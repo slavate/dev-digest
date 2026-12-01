@@ -108,6 +108,18 @@ export function ConfigTab({ agent }: { agent: Agent }) {
           placeholder={t("config.modelSearch")}
         />
       </FormField>
+      <FormField
+        label={t("config.systemPrompt")}
+        hint={t("config.systemPromptHint")}
+        right={
+          <span className="mono tnum" style={s.tokens}>
+            {/* shortcut: ~4 chars/token estimate, swap for a real tokenizer if limits get enforced */}
+            {t("config.tokens", { count: Math.ceil(systemPrompt.length / 4) })}
+          </span>
+        }
+      >
+        <Textarea value={systemPrompt} onChange={setSystemPrompt} rows={10} mono />
+      </FormField>
       <FormField label={t("config.strategy")} hint={t("config.strategyHint")}>
         <SelectInput
           value={strategy}
@@ -126,9 +138,6 @@ export function ConfigTab({ agent }: { agent: Agent }) {
         <label style={s.enabledLabel}>
           <Toggle on={repoIntel} onChange={setRepoIntel} size={16} />
         </label>
-      </FormField>
-      <FormField label={t("config.systemPrompt")} hint={t("config.systemPromptHint")}>
-        <Textarea value={systemPrompt} onChange={setSystemPrompt} rows={8} mono />
       </FormField>
       <FormField label={t("config.outputSchema")}>
         <SelectInput value={OUTPUT_SCHEMA_VALUE} options={[OUTPUT_SCHEMA_VALUE]} />

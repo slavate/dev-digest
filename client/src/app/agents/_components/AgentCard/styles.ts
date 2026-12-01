@@ -9,7 +9,6 @@ export const s = {
     border: "1px solid " + (active ? "var(--border-strong)" : "var(--border)"),
     background: active ? "var(--bg-hover)" : "var(--bg-elevated)",
     opacity: enabled ? 1 : 0.6,
-    marginBottom: 10,
   }),
   headerRow: { display: "flex", alignItems: "center", gap: 10 } satisfies CSSProperties,
   iconBox: {
@@ -44,8 +43,13 @@ export const s = {
     fontSize: 12,
     fontWeight: 600,
     color,
-    background: color + "1a",
+    // color-mix, not `color + "1a"`: the fallback colour is a var(), which can't take a hex alpha suffix.
+    background: `color-mix(in srgb, ${color} 12%, transparent)`,
     padding: "1px 8px",
     borderRadius: 4,
+    minWidth: 0,
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
   }),
 } as const;

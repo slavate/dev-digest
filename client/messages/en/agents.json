@@ -7,14 +7,16 @@
     "breadcrumbLab": "Skills Lab",
     "breadcrumb": "Agents",
     "title": "Agents",
-    "subtitle": "User-created reviewers. Each = provider + model + system prompt + linked skills.",
     "searchPlaceholder": "Search agents…",
     "addAgent": "Add Agent",
     "createFromScratch": "Create from scratch",
     "loadError": "Could not load agents.",
     "emptyTitle": "No agents yet",
     "emptyBody": "An agent is a configured reviewer — a model, a prompt, and the skills it uses. Create one to start reviewing.",
-    "emptyCta": "Create your first agent"
+    "emptyCta": "Create your first agent",
+    "startFromTemplate": "Start from template",
+    "selectTitle": "Select an agent",
+    "selectBody": "Pick an agent on the left to edit its config and skills."
   },
   "create": {
     "title": "Create agent",
@@ -38,18 +40,18 @@
     "loadErrorTitle": "Couldn’t load this agent",
     "loadErrorBody": "The agent could not be loaded.",
     "agentFallback": "Agent",
-    "listTitle": "Agents",
-    "add": "Add",
-    "createFromScratch": "Create from scratch",
-    "disabled": "disabled",
-    "runOnPr": "Run on a PR…",
     "tabs": {
       "config": "Config",
       "skills": "Skills",
       "evals": "Evals",
       "stats": "Stats",
       "ci": "CI"
-    }
+    },
+    "runReview": "Run Review",
+    "delete": "Delete agent",
+    "deleteConfirm": "Delete agent \"{name}\"? This cannot be undone.",
+    "soonTitle": "{tab} is coming soon",
+    "soonBody": "This tab arrives in a later milestone."
   },
   "config": {
     "title": "Configuration",
@@ -85,13 +87,14 @@
     "save": "Save agent",
     "saving": "Saving…",
     "saved": "Saved (v{version})",
-    "savedToast": "Agent saved (v{version})"
+    "savedToast": "Agent saved (v{version})",
+    "tokens": "~{count, number} tokens"
   },
   "skills": {
     "title": "Skills",
     "enabledCount": "{linked} of {total} enabled",
     "filterPlaceholder": "Filter skills…",
-    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt. Toggle to attach.",
+    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt. Drag to reorder.",
     "loadError": "Could not load this agent's skills.",
     "emptyTitle": "No skills yet",
     "emptyBody": "Create or import a skill on the Skills page first.",

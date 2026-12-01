@@ -9,6 +9,7 @@ export function EmptyState({
   cta,
   onCta,
   ctaLoading,
+  actions,
 }: {
   icon?: IconName;
   title: string;
@@ -16,6 +17,8 @@ export function EmptyState({
   cta?: string;
   onCta?: () => void;
   ctaLoading?: boolean;
+  /** Custom action row (e.g. primary + dropdown) instead of the single `cta`. */
+  actions?: React.ReactNode;
 }) {
   const I = icon ? Icon[icon] : null;
   return (
@@ -60,6 +63,7 @@ export function EmptyState({
           </Button>
         </div>
       )}
+      {actions && <div style={{ marginTop: 12, display: "flex", gap: 10 }}>{actions}</div>}
     </div>
   );
 }
