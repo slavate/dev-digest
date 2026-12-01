@@ -10,7 +10,7 @@ import { AppShell } from "@/components/app-shell";
 import { useSkills, useUpdateSkill } from "@/lib/hooks/skills";
 import { SkillCard } from "../SkillCard/SkillCard";
 import { SkillDetail } from "../SkillDetail/SkillDetail";
-import { SkillEditorModal } from "../SkillEditorModal";
+import { SkillEditorModal } from "@/components/skill-editor/SkillEditorModal";
 import { ImportSkillModal } from "../ImportSkillModal";
 import { s } from "./styles";
 

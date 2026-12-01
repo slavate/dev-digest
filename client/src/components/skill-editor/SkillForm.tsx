@@ -4,7 +4,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { FormField, TextInput, SelectInput, Textarea } from "@devdigest/ui";
 import type { SkillType } from "@devdigest/shared";
-import type { SkillInput } from "../../../../lib/hooks/skills";
+import type { SkillInput } from "@/lib/hooks/skills";
 import { LIMITS, SKILL_TYPES } from "./constants";
 
 /** The skill fields, shared by the editor and the import preview. */

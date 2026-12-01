@@ -8,6 +8,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## What Works
 
+- 2026-12-01 — Read clone files in a feature service through the `container.git.readFile(repoRef, path)` port, not `platform/contained-read.ts` `readContainedFile`: the port is containment-checked too, and it-tests stub it with `MockGitClient({ files })` (no temp clone dir), while `repo-intel` can be faked with `overrides.repoIntel = { getConventionSamples } as unknown as RepoIntel` — `modules/conventions/service.ts` `readAll`, `test/conventions.it.test.ts` — note the mock returns `''` (not a throw) for unknown paths, so treat empty content as "missing".
+
 - 2026-11-20 — it-tests can hit `GET /repos/:id/pulls` with no GitHub mock (the sync error is swallowed and persisted PRs are served), and `MockLLMProvider` reports `costUsd: 0.001` per structured call — `test/reviews.it.test.ts` "run cost" — reuse `appWith()` + `setupRepoAndPr()` and insert edge-case `agentRuns` rows directly instead of driving failures through the LLM.
 
 ## What Doesn't Work
@@ -24,6 +26,10 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Tool & Library Notes
 
+- 2026-12-01 — The dev feature model for conventions returned `confidence: 1` for all 18 grounded candidates of slavate/dev-digest, so the "conf" chip and the confidence-desc order carry no signal (the list is effectively sorted by rule text) — `modules/conventions/prompt.ts` `SYSTEM`, `repository.ts` `list` — don't build UI logic (thresholds, default-accept) on confidence until it is calibrated in code or by a stronger model.
+
+- 2026-12-01 — `openrouter` + `deepseek/deepseek-v4-flash` (the dev DB's feature model) returned ~half of the conventions with the rule cut off at the first backtick (`"Use \`"`), schema-valid and with a correctly grounded snippet, so evidence grounding alone let them through — `modules/conventions/helpers.ts` `groundCandidates` / `isCompleteRule` — validate the text fields of cheap-model structured output in code (min words, balanced backticks, dedupe), not just the schema and evidence.
+
 - 2026-11-25 — installed dependency-cruiser is 17.4.3 but the online docs describe v18: `--baseline` / `--baseline-mode` don't exist here (use `npx depcruise-baseline src` + `--ignore-known`), and pnpm resolves packages to `node_modules/.pnpm/<pkg>@<ver>/node_modules/<pkg>/` — `.claude/skills/onion-architecture/assets/dependency-cruiser.cjs` — match `node_modules/<pkg>/` in rule paths and check `npx depcruise --help` before copying flags from the docs.
 
 - 2026-11-20 — Drizzle `sum(col)` is typed and returned as `string | null` even for `double precision` (pg numeric aggregate) — `modules/pulls/routes.ts` list cost — convert with `Number()` after the null check, or the JSON ships `"0.001"`.
@@ -37,3 +43,7 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 ## Session Notes
 
 ## Open Questions
+
+- 2026-12-01 — Supersedes 2026-12-01 (re-scan duplicates accepted rule): resolved — `groundCandidates` takes `keptRules` and `ConventionsService.extract` passes the accepted rows' rules; covered by `test/conventions.it.test.ts` "re-scan does not duplicate…".
+
+- 2026-12-01 — Re-scan can duplicate an accepted rule: `replacePending` deletes only non-accepted rows and inserts every grounded candidate, and `groundCandidates` dedupes only within one batch; the it-test misses it because it edits the accepted rule before re-scanning — `modules/conventions/repository.ts` `replacePending`, `helpers.ts` `groundCandidates` — open: drop new candidates whose collapsed lower-cased rule equals a kept row's.

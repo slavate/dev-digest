@@ -6,7 +6,7 @@ import { api } from "../api";
 import type { AgentSkillLink, Skill, SkillVersion } from "@devdigest/shared";
 
 export type SkillInput = Pick<Skill, "name" | "description" | "type" | "body">;
-export type CreateSkillInput = SkillInput & { source: "manual" | "imported_file" };
+export type CreateSkillInput = SkillInput & { source: "manual" | "imported_file" | "extracted" };
 export type SkillLinkInput = Pick<AgentSkillLink, "skill_id" | "enabled">;
 
 /** Agents are invalidated too: their `skill_count` depends on skills. */

@@ -4,28 +4,36 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Button, Modal } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
-import { useCreateSkill, useUpdateSkill, type SkillInput } from "../../../../lib/hooks/skills";
-import { SkillForm } from "../SkillForm";
-import { isValidSkill } from "../SkillForm/helpers";
+import {
+  useCreateSkill,
+  useUpdateSkill,
+  type CreateSkillInput,
+  type SkillInput,
+} from "@/lib/hooks/skills";
+import { SkillForm } from "./SkillForm";
+import { isValidSkill } from "./skill-draft";
 
-/** Create a skill, or edit `skill` when given. */
+/** Create a skill (optionally prefilled from `initial`), or edit `skill` when given. */
 export function SkillEditorModal({
   skill,
+  initial,
   onClose,
   onSaved,
 }: {
   skill?: Skill;
+  initial?: CreateSkillInput;
   onClose: () => void;
   onSaved: (skill: Skill) => void;
 }) {
   const t = useTranslations("skills");
   const create = useCreateSkill();
   const update = useUpdateSkill();
+  const seed = skill ?? initial;
   const [draft, setDraft] = React.useState<SkillInput>({
-    name: skill?.name ?? "",
-    description: skill?.description ?? "",
-    type: skill?.type ?? "rubric",
-    body: skill?.body ?? "",
+    name: seed?.name ?? "",
+    description: seed?.description ?? "",
+    type: seed?.type ?? "rubric",
+    body: seed?.body ?? "",
   });
   const pending = create.isPending || update.isPending;
 
@@ -33,7 +41,7 @@ export function SkillEditorModal({
   const submit = () =>
     skill
       ? update.mutate({ id: skill.id, patch: draft }, { onSuccess: onSaved })
-      : create.mutate({ ...draft, source: "manual" }, { onSuccess: onSaved });
+      : create.mutate({ ...draft, source: initial?.source ?? "manual" }, { onSuccess: onSaved });
 
   return (
     <Modal

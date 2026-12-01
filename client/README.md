@@ -29,12 +29,14 @@ flowchart TD
 
   AGENTS["/agents<br/>list + empty state"] --> AGENT["/agents/:id<br/>same list + editor<br/>(config · skills; evals/stats/ci soon)"]
   SKILLS["/skills<br/>skill cards · import"]
+  CONV["/repos/:repoId/conventions<br/>extracted candidates → repo-conventions skill"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
   SKILLS -->|"/skills · /skills/:id · /skills/:id/versions"| API
+  CONV -->|"/repos/:id/conventions · /conventions/:id<br/>POST /repos/:id/conventions/extract · /skills"| API
   SETTINGS -->|"/settings · /providers"| API
 ```
 
