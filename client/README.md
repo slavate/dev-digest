@@ -27,7 +27,7 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
+  AGENTS["/agents<br/>list + empty state"] --> AGENT["/agents/:id<br/>same list + editor<br/>(config · skills; evals/stats/ci soon)"]
   SKILLS["/skills<br/>skill cards · import"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 

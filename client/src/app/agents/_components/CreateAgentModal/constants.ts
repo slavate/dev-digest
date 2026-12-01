@@ -9,3 +9,6 @@ export const PROVIDER_OPTIONS: readonly Provider[] = ["openai", "anthropic", "op
 
 /** Modal width (px). */
 export const MODAL_WIDTH = 620;
+
+/** Quick-start templates in the "Add Agent" / "Start from template" dropdowns. */
+export const TEMPLATES = ["Security", "Performance", "Mentor", "Conformance", "Architecture"] as const;

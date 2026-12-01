@@ -62,20 +62,23 @@ export function SkillsTab({ agent }: { agent: Agent }) {
     <div style={s.wrap}>
       <div style={s.header}>
         <h2 style={s.title}>{t("skills.title")}</h2>
-        <Badge color="var(--text-secondary)">
+        <Badge color="var(--accent)" bg="var(--accent-bg)">
           {t("skills.enabledCount", {
             linked: rows.filter((r) => r.checked).length,
             total: rows.length,
           })}
         </Badge>
+        <div style={s.filter}>
+          <TextInput
+            value={filter}
+            onChange={setFilter}
+            placeholder={t("skills.filterPlaceholder")}
+            aria-label={t("skills.filterPlaceholder")}
+            suffix={<Icon.Search size={13} style={s.filterIcon} />}
+          />
+        </div>
       </div>
       <p style={s.hint}>{t("skills.orderHint")}</p>
-      <TextInput
-        value={filter}
-        onChange={setFilter}
-        placeholder={t("skills.filterPlaceholder")}
-        aria-label={t("skills.filterPlaceholder")}
-      />
       <ul style={s.list}>
         {visible.map(({ skill, linked, checked }) => {
           const index = payload.findIndex((l) => l.skill_id === skill.id);
@@ -126,7 +129,11 @@ export function SkillsTab({ agent }: { agent: Agent }) {
                 <Checkbox
                   checked={checked}
                   onChange={(v) => save.mutate(setChecked(payload, skill.id, v))}
-                  label={skill.name}
+                  label={
+                    <span className="mono" style={s.name}>
+                      {skill.name}
+                    </span>
+                  }
                 />
               </div>
               {!skill.enabled && <Badge color="var(--text-muted)">{t("skills.disabledGlobally")}</Badge>}

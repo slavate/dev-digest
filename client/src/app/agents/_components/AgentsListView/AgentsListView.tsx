@@ -1,99 +1,50 @@
-/* /agents — Agents list (A2, L03). AgentCards + create. Selecting an agent
-   navigates to the 5-tab editor at /agents/:id. */
+/* /agents — agent list with no agent selected. Right pane: "pick an agent", or the
+   first-run empty state (create / start from template) when there are none. */
 "use client";
 
 import React from "react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Button, Dropdown, EmptyState, ErrorState, Skeleton, Icon } from "@devdigest/ui";
-import { AppShell } from "../../../../components/app-shell";
-import { useAgents, useUpdateAgent } from "../../../../lib/hooks/agents";
-import { AgentCard } from "../AgentCard";
-import { CreateAgentModal } from "./_components/CreateAgentModal";
-import { TEMPLATES } from "./constants";
-import { filterAgents } from "./helpers";
+import { Button, Dropdown, EmptyState } from "@devdigest/ui";
+import { useAgents } from "@/lib/hooks/agents";
+import { AgentsWorkspace } from "@/app/agents/_components/AgentsWorkspace/AgentsWorkspace";
+import { CreateAgentModal } from "@/app/agents/_components/CreateAgentModal/CreateAgentModal";
+import { TEMPLATES } from "@/app/agents/_components/CreateAgentModal/constants";
 import { s } from "./styles";
 
 export function AgentsListView() {
   const t = useTranslations("agents");
-  const router = useRouter();
-  const { data: agents, isLoading, isError, refetch } = useAgents();
-  const update = useUpdateAgent();
+  const { data: agents } = useAgents();
   const [creating, setCreating] = React.useState(false);
-  const [search, setSearch] = React.useState("");
-
-  const list = filterAgents(agents ?? [], search);
 
   return (
-    <AppShell crumb={[{ label: t("list.breadcrumbLab") }, { label: t("list.breadcrumb") }]}>
+    <AgentsWorkspace>
       {creating && <CreateAgentModal onClose={() => setCreating(false)} />}
-      <div style={s.page}>
-        <div style={s.header}>
-          <div style={s.headerText}>
-            <h1 style={s.h1}>{t("list.title")}</h1>
-            <p style={s.subtitle}>{t("list.subtitle")}</p>
-          </div>
-          <div style={s.search}>
-            <Icon.Search size={13} style={s.searchIcon} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("list.searchPlaceholder")}
-              style={s.searchInput}
-            />
-          </div>
-          <Dropdown
-            width={220}
-            align="right"
-            trigger={
-              <Button kind="primary" size="sm" icon="Plus" iconRight="ChevronDown">
-                {t("list.addAgent")}
-              </Button>
-            }
-            items={[
-              { label: t("list.createFromScratch"), icon: "Edit", onClick: () => setCreating(true) },
-              { divider: true },
-              ...TEMPLATES.map((tp) => ({
-                label: tp,
-                icon: "Cpu" as const,
-                muted: true,
-                onClick: () => setCreating(true),
-              })),
-            ]}
-          />
-        </div>
-
-        {isLoading && (
-          <div style={s.grid}>
-            <Skeleton height={120} />
-            <Skeleton height={120} />
-            <Skeleton height={120} />
-          </div>
-        )}
-        {isError && <ErrorState body={t("list.loadError")} onRetry={() => refetch()} />}
-        {!isLoading && !isError && list.length === 0 && (
+      <div style={s.center}>
+        {agents?.length === 0 && (
           <EmptyState
             icon="Cpu"
             title={t("list.emptyTitle")}
             body={t("list.emptyBody")}
-            cta={t("list.emptyCta")}
-            onCta={() => setCreating(true)}
+            actions={
+              <>
+                <Button kind="primary" icon="Plus" onClick={() => setCreating(true)}>
+                  {t("list.emptyCta")}
+                </Button>
+                <Dropdown
+                  width={220}
+                  trigger={
+                    <Button kind="secondary" iconRight="ChevronDown">
+                      {t("list.startFromTemplate")}
+                    </Button>
+                  }
+                  items={TEMPLATES.map((tp) => ({ label: tp, icon: "Cpu" as const, onClick: () => setCreating(true) }))}
+                />
+              </>
+            }
           />
         )}
-        {list.length > 0 && (
-          <div style={s.grid}>
-            {list.map((a) => (
-              <AgentCard
-                key={a.id}
-                ag={a}
-                skillCount={a.skill_count}
-                onClick={() => router.push(`/agents/${a.id}?tab=config`)}
-                onToggle={(enabled) => update.mutate({ id: a.id, patch: { enabled } })}
-              />
-            ))}
-          </div>
-        )}
+        {!!agents?.length && <EmptyState icon="Cpu" title={t("list.selectTitle")} body={t("list.selectBody")} />}
       </div>
-    </AppShell>
+    </AgentsWorkspace>
   );
 }

@@ -1,10 +1,10 @@
-/* AgentEditor — agent config (model + system prompt) and linked skills. Later
-   milestones add Evals/Stats/CI tabs. Tab state lives in ?tab=. */
+/* AgentEditor — agent config (model + system prompt) and linked skills. Evals /
+   Stats / CI tabs are placeholders until later milestones. Tab state lives in ?tab=. */
 "use client";
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Tabs } from "@devdigest/ui";
+import { EmptyState, Tabs } from "@devdigest/ui";
 import type { Agent } from "@devdigest/shared";
 import { ConfigTab } from "./_components/ConfigTab";
 import { SkillsTab } from "./_components/SkillsTab";
@@ -13,11 +13,12 @@ import { s } from "./styles";
 
 export function AgentEditor({ agent, tab, onTab }: { agent: Agent; tab: string; onTab: (t: string) => void }) {
   const t = useTranslations("agents");
-  const tabs = TABS.map((tb) => ({ key: tb.key, label: t(tb.labelKey), icon: tb.icon }));
+  const tabs = TABS.map((tb) => ({ key: tb.key, label: t(tb.labelKey) }));
+  const current = tabs.find((tb) => tb.key === tab);
   return (
     <div style={s.wrap}>
       <div style={s.tabsBar}>
-        <Tabs tabs={tabs} value={tab} onChange={onTab} pad="0 24px" />
+        <Tabs tabs={tabs} value={tab} onChange={onTab} />
       </div>
       <div style={s.body}>
         {/* Config stays mounted while hidden, so unsaved edits survive a tab switch. */}
@@ -25,6 +26,9 @@ export function AgentEditor({ agent, tab, onTab }: { agent: Agent; tab: string; 
           <ConfigTab agent={agent} />
         </div>
         {tab === "skills" && <SkillsTab key={agent.id} agent={agent} />}
+        {tab !== "config" && tab !== "skills" && current && (
+          <EmptyState icon="Clock" title={t("editor.soonTitle", { tab: current.label })} body={t("editor.soonBody")} />
+        )}
       </div>
     </div>
   );
