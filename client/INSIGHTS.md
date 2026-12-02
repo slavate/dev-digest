@@ -8,6 +8,10 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## What Works
 
+- 2026-12-01 — A page-level test can render the real `AppShell` + `RepoProvider` (no `vi.mock` of own components): mock only `next/navigation` (`usePathname` → `/repos/r1/…`, `useRouter` → `{ push }`), add the `shell` messages next to the page's, and let the `fetch` stub answer `/repos` with `[Repo]` and everything else with `[]` — `conventions/_components/ConventionsView/ConventionsView.test.tsx` — copy it for other repo-scoped views instead of mocking `@/lib/repo-context`.
+
+- 2026-12-01 — To check what a run actually sent to the model (e.g. a linked skill in the prompt) from a CDP script: open `/repos/:id/pulls/:n?tab=findings` (tabs are `?tab`, not `role=tab`), click `[aria-label="Open run trace & logs"]`, then click the leaf text "Prompt assembly" and "Skills (dynamic)" inside the drawer — they are `div onClick` headers, not buttons, and a page-wide text match on "Skills" hits the sidebar nav instead — `RunTraceDrawer/_components/TraceSection`, `PromptBlock` — scope selectors to `[role=dialog]`; or read `run_traces.trace->'prompt_assembly'->>'skills'` in the DB.
+
 - 2026-12-01 — Quick visual check of a worktree's UI against the already-running dev API: `next dev -p 3005` in the worktree's client/ (own `.next/`, copy `.env.local`), but the API's CORS (`config.allowedOrigins`, server/src/app.ts) only admits :3000, so the page shows "Cannot reach the DevDigest engine" — screenshot with headless Chrome `--disable-web-security --user-data-dir=<tmp dir> --virtual-time-budget=15000 --screenshot=…` instead of touching the API config; read-only pages only.
 - 2026-12-01 — To see a worktree's UI next to the running dev stack (:3000/:3001), start its API with `API_PORT=3201 WEB_PORT=3200 tsx --env-file=<main>/server/.env src/server.ts` (env vars set on the command line beat `--env-file`, and WEB_PORT sets CORS) and its web with `NEXT_PUBLIC_API_BASE=http://localhost:3201 next dev -p 3200`; the worktree has its own `client/.next`, so no scratch copy is needed — `server/src/platform/config.ts` `allowedOrigins` — use this for read-only checks; it points at the dev DB, so don't mutate.
 
@@ -20,6 +24,7 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 ## Codebase Patterns
 
 - 2026-12-01 — Decision: `/agents` with agents shows a "Select an agent" pane instead of redirecting to the first agent, because e2e `03-agents.flow.json` asserts `wait --url /agents` right after load and a client redirect would race it — `app/agents/_components/AgentsListView` — if you add a redirect, update that flow first.
+- 2026-12-01 — The skill editor now lives in `src/components/skill-editor/` (`SkillEditorModal`, `SkillForm`, `skill-draft.ts` `isValidSkill`, `constants.ts`), because it is used by `/skills` and `/repos/[repoId]/conventions` — `SkillEditorModal` `initial?: CreateSkillInput` — to open a prefilled *create* draft pass `initial` (its `source` is sent); passing `skill` switches the modal to update/PUT.
 
 - 2026-11-26 — User decision: client/ structure now follows the sources, not the old house style — new code gets no `index.ts` in component folders, no new `helpers.ts` (`utils.ts` or `<domain>.ts`), queries as `xxxQueryOptions()` + key factory, `@/` instead of `../../../` — `.claude/skills/frontend-ui-architecture` (SKILL.md "Existing code that predates this skill") — don't mass-migrate legacy folders; `client/AGENTS.md` Conventions still describes the old anatomy until updated.
 
@@ -32,6 +37,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-11-20 — `vendor/shared` differs from the server copy in 5 files (adapters, eval-ci, knowledge, productionize, trace) — check with `diff -r server/src/vendor/shared client/src/vendor/shared`.
 
 ## Tool & Library Notes
+
+- 2026-12-01 — jest-dom `toHaveValue(expect.stringContaining(…))` fails even when the textarea contains the text, because it compares with lodash `isEqual`, which ignores asymmetric matchers — a textarea body check in `ConventionsView.test.tsx` — use `toHaveDisplayValue(/regex/)` (and `.not.`), which also avoids casting to `HTMLTextAreaElement`.
 
 - 2026-12-01 — Tailwind 4 preflight is loaded globally, so plain `ul`/`ol`/`h1`–`h3` have no bullets, numbers or heading sizes (numbered skill steps rendered as unmarked lines) — `vendor/ui/primitives/Markdown.tsx` now styles them in `components` — when rendering other raw HTML elements, give them explicit inline styles.
 
@@ -46,6 +53,7 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 ## Recurring Errors & Fixes
 
 - 2026-12-01 — Tints built as `color + "1a"` silently render no background when `color` is a CSS var (fallback `var(--text-secondary)` → invalid `var(...)1a`) — was in `AgentCard/styles.ts` `modelChip` — use `color-mix(in srgb, ${color} 12%, transparent)` for any tint whose colour may be a token.
+- 2026-12-01 — Running `pnpm build` in `client/` while `pnpm dev` is serving :3000 overwrites the shared `.next/`, and the dev server then answers 500 on every route (seen on `/repos/:id/pulls` and `/repos/:id/conventions`) — `client/.next` — check `lsof -iTCP:3000 -sTCP:LISTEN` first; build from a scratch copy of `client/` (see the 2026-11-30 What Works entry), or restart `pnpm dev` afterwards.
 
 - 2026-11-26 — A test using `describe`/`it`/`expect` without importing them passes `vitest run` (`globals: true`) but fails `pnpm typecheck` with TS2593, since tsconfig doesn't include vitest global types — `vitest.config.ts` vs `tsconfig.json` — always `import { describe, it, expect } from "vitest"` in client tests.
 

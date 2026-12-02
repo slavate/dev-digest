@@ -11,8 +11,8 @@ import {
   SkillImportError,
   type SkillImportErrorCode,
 } from "../../../../lib/skill-import";
-import { SkillForm } from "../SkillForm";
-import { isValidSkill } from "../SkillForm/helpers";
+import { SkillForm } from "@/components/skill-editor/SkillForm";
+import { isValidSkill } from "@/components/skill-editor/skill-draft";
 import { s } from "./styles";
 
 /** Import from .md / .zip: parse locally, preview + edit, save only on confirm. */

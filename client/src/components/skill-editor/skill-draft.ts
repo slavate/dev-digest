@@ -1,4 +1,4 @@
-import type { SkillInput } from "../../../../lib/hooks/skills";
+import type { SkillInput } from "@/lib/hooks/skills";
 import { LIMITS } from "./constants";
 
 export function isValidSkill(draft: SkillInput): boolean {

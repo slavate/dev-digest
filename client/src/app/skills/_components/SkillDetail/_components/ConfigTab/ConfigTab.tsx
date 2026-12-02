@@ -5,8 +5,8 @@ import { useTranslations } from "next-intl";
 import { Badge, Button, Toggle } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
 import { useUpdateSkill, type SkillInput } from "@/lib/hooks/skills";
-import { SkillForm } from "@/app/skills/_components/SkillForm/SkillForm";
-import { isValidSkill } from "@/app/skills/_components/SkillForm/helpers";
+import { SkillForm } from "@/components/skill-editor/SkillForm";
+import { isValidSkill } from "@/components/skill-editor/skill-draft";
 import { s } from "../../styles";
 
 const FIELDS = ["name", "description", "type", "body"] as const;
