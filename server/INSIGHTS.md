@@ -25,6 +25,7 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-11-20 — `PromptCache` in `platform/model-router.ts` defaults to `now = () => 0`, so entries never expire — pass a real clock if you ever wire it.
 
 ## Tool & Library Notes
+- 2026-12-03 — the onion-architecture install step was never done here: no `server/.dependency-cruiser.cjs`, no known-violations baseline, no `arch:check` script, so `pnpm arch:check` / `--ignore-known` from the skill fail; depcruise's exit code equals the violation count (18 on main), so non-zero is the normal state — `.claude/skills/onion-architecture/rules/enforcement.md` — run `pnpm exec depcruise src --config ../.claude/skills/onion-architecture/assets/dependency-cruiser.cjs --output-type err-long` from `server/` and judge only violations inside changed hunks.
 
 - 2026-12-01 — In a fresh git worktree `pnpm typecheck` in `server/` fails with `TS2307 Cannot find module 'openai' / 'zod'` and `TS2322 'unknown' is not assignable to 'T'` in `reviewer-core/src/llm/*` and `adapters/llm/*` — not your change: `reviewer-core/` (npm) has no `node_modules` in the worktree — run `npm ci` in `reviewer-core/` (and `pnpm install` in `server/`; `pnpm add`/`install` end with `ERR_PNPM_IGNORED_BUILDS` but still write the manifest + lockfile and the tools run) before trusting typecheck; `pnpm exec drizzle-kit generate` then works offline.
 
