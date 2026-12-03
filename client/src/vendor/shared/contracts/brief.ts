@@ -13,6 +13,24 @@ export const Intent = z.object({
 });
 export type Intent = z.infer<typeof Intent>;
 
+/** How well-grounded a derived intent is; computed in code, never reported by the model. */
+export const IntentConfidence = z.enum(['high', 'medium', 'low', 'none']);
+export type IntentConfidence = z.infer<typeof IntentConfidence>;
+
+export const IntentRiskKind = z.enum(['auth', 'dependency', 'performance', 'data', 'api', 'config', 'other']);
+export type IntentRiskKind = z.infer<typeof IntentRiskKind>;
+
+export const IntentRiskArea = z.object({ kind: IntentRiskKind, label: z.string() });
+export type IntentRiskArea = z.infer<typeof IntentRiskArea>;
+
+/** One input the intent was derived from; `used: false` = recorded but not fetched/readable. */
+export const IntentSource = z.object({
+  kind: z.enum(['title', 'description', 'issue', 'ticket', 'doc', 'branch', 'commits', 'files']),
+  ref: z.string(),
+  used: z.boolean(),
+});
+export type IntentSource = z.infer<typeof IntentSource>;
+
 // ---- Blast radius ----
 export const ChangedSymbol = z.object({
   name: z.string(),

@@ -1,7 +1,7 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
-import type { Intent } from '@devdigest/shared';
+import type { PrIntentRecord } from '@devdigest/shared';
 import type { PullRow } from '../../../db/rows.js';
 
 // ---- PR lookup (workspace-scoped) -----------------------------------------
@@ -46,23 +46,62 @@ export async function markReviewed(db: Db, prId: string, sha: string): Promise<v
 
 // ---- intent ---------------------------------------------------------------
 
-export async function upsertIntent(db: Db, prId: string, intent: Intent): Promise<void> {
-  await db
+export async function upsertIntent(
+  db: Db,
+  prId: string,
+  rec: Omit<PrIntentRecord, 'pr_id' | 'generated_at'>,
+  inputHash: string | null,
+): Promise<PrIntentRecord> {
+  const values = {
+    intent: rec.intent,
+    inScope: rec.in_scope,
+    outOfScope: rec.out_of_scope,
+    riskAreas: rec.risk_areas,
+    confidence: rec.confidence,
+    sources: rec.sources,
+    model: rec.model,
+    inputHash,
+    costUsd: rec.cost_usd ?? null,
+    generatedAt: new Date(),
+  };
+  const [row] = await db
     .insert(t.prIntent)
-    .values({
-      prId,
-      intent: intent.intent,
-      inScope: intent.in_scope,
-      outOfScope: intent.out_of_scope,
-    })
-    .onConflictDoUpdate({
-      target: t.prIntent.prId,
-      set: { intent: intent.intent, inScope: intent.in_scope, outOfScope: intent.out_of_scope },
-    });
+    .values({ prId, ...values })
+    .onConflictDoUpdate({ target: t.prIntent.prId, set: values })
+    .returning();
+  return toIntentRecord(row!);
 }
 
-export async function getIntent(db: Db, prId: string): Promise<Intent | undefined> {
+export async function getIntent(
+  db: Db,
+  prId: string,
+): Promise<{ record: PrIntentRecord; inputHash: string | null } | undefined> {
   const [row] = await db.select().from(t.prIntent).where(eq(t.prIntent.prId, prId));
-  if (!row) return undefined;
-  return { intent: row.intent, in_scope: row.inScope, out_of_scope: row.outOfScope };
+  return row ? { record: toIntentRecord(row), inputHash: row.inputHash } : undefined;
+}
+
+function toIntentRecord(row: typeof t.prIntent.$inferSelect): PrIntentRecord {
+  return {
+    pr_id: row.prId,
+    intent: row.intent,
+    in_scope: row.inScope,
+    out_of_scope: row.outOfScope,
+    risk_areas: row.riskAreas,
+    confidence: row.confidence,
+    sources: row.sources,
+    model: row.model,
+    cost_usd: row.costUsd,
+    generated_at: row.generatedAt.toISOString(),
+  };
+}
+
+/** Commit messages of a PR, oldest first, capped. */
+export async function getPrCommits(db: Db, prId: string, limit: number): Promise<string[]> {
+  const rows = await db
+    .select({ message: t.prCommits.message })
+    .from(t.prCommits)
+    .where(eq(t.prCommits.prId, prId))
+    .orderBy(asc(t.prCommits.committedAt))
+    .limit(limit);
+  return rows.map((r) => r.message);
 }

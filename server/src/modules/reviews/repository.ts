@@ -1,6 +1,6 @@
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import type { Finding, Intent, RunSummary, RunTrace } from '@devdigest/shared';
+import type { Finding, PrIntentRecord, RunSummary, RunTrace } from '@devdigest/shared';
 
 /**
  * A2 — review data-access. The ONLY layer touching the DB for the review
@@ -127,12 +127,20 @@ export class ReviewRepository {
 
   // ---- intent -------------------------------------------------------------
 
-  upsertIntent(prId: string, intent: Intent): Promise<void> {
-    return pullRepo.upsertIntent(this.db, prId, intent);
+  upsertIntent(
+    prId: string,
+    rec: Omit<PrIntentRecord, 'pr_id' | 'generated_at'>,
+    inputHash: string | null,
+  ): Promise<PrIntentRecord> {
+    return pullRepo.upsertIntent(this.db, prId, rec, inputHash);
   }
 
-  getIntent(prId: string): Promise<Intent | undefined> {
+  getIntent(prId: string): Promise<{ record: PrIntentRecord; inputHash: string | null } | undefined> {
     return pullRepo.getIntent(this.db, prId);
+  }
+
+  getPrCommits(prId: string, limit: number): Promise<string[]> {
+    return pullRepo.getPrCommits(this.db, prId, limit);
   }
 
   // ---- observability: agent_runs + run_traces ----------------------------
