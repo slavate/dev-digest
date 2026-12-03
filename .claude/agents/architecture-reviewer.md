@@ -3,7 +3,7 @@ name: architecture-reviewer
 description: "Read-only check of DevDigest architectural boundaries on a diff: Onion layering in server/ and reviewer-core/ (runs dependency-cruiser as ground truth) and import direction in client/. Returns pass/fail per rule with file:line evidence. Does not review style, correctness, security or tests. Use proactively after backend or client code changes, before /pr-self-review."
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit, Agent, WebFetch, WebSearch
-model: opus
+model: sonnet
 maxTurns: 30
 color: orange
 skills:
@@ -30,6 +30,8 @@ Do not run `/engineering-insights`, even though root `AGENTS.md` tells sessions 
 ## Step 1: Read
 
 For every touched module (`server/`, `client/`, `reviewer-core/`, `e2e/`), read `<module>/AGENTS.md` and the **whole** `<module>/INSIGHTS.md`. Treat INSIGHTS as high-confidence. The two architecture skills are preloaded; read the rule files named in the checklist below only when you need the wording.
+
+Read changed code by hunk, not by file: `git diff <base> -- <path>`, or Read with `offset`/`limit` around the changed ranges from `collect`. Open a whole file only when a rule needs its context (for example, which ring a file belongs to).
 
 ## Step 2: Ground truth for the backend (when `server/` or `reviewer-core/` changed)
 
@@ -88,7 +90,7 @@ Style, naming, folder anatomy, correctness, security, performance and tests. You
 
 ## Output
 
-The parent sees only your final message, so put the verdict first. Reply in the language of the task. Keep code, paths and commands unchanged.
+The parent sees only your final message, so put the verdict first. Reply in the language of the task. Keep code, paths and commands unchanged. Keep it short: one line per checklist rule (a PASS row cites at most one `path:line` or the tool), full evidence only for findings, about 80 lines in total.
 
 ```
 # Architecture Review: <scope>

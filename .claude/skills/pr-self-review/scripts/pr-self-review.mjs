@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// PR self-review helper. Commands: collect | checks | record <findings.json> | check | hook
+// PR self-review helper. Commands: collect | checks [--full] | record <findings.json> | check | hook
 // State lives in the git dir, so it never becomes part of the diff it describes.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const SKILLS_DIR = '.claude/skills';
 // Skills that are not code-review criteria.
@@ -48,6 +49,17 @@ const CHECKS = [
   { name: 'reviewer-core: test', when: /^(reviewer-core\/|server\/src\/vendor\/shared\/)/, cwd: 'reviewer-core', cmd: 'npm test' },
   { name: 'e2e: typecheck', when: /^e2e\//, cwd: 'e2e', cmd: 'npm run typecheck' },
 ];
+
+// `checks --full` adds these: slower or environment-dependent, so they stay out of CI's set above.
+// The results are stored with diff_hash, so plan-verifier reuses them instead of re-running.
+const FULL_CHECKS = [
+  { name: 'server: integration tests', when: /^(server|reviewer-core)\//, cwd: 'server', cmd: 'pnpm exec vitest run .it.test', needs: 'docker' },
+  { name: 'client: build', when: /^client\//, cwd: 'client', cmd: 'pnpm build', needs: 'free-3000' },
+];
+const SKIP_REASON = {
+  docker: 'Docker is not running',
+  'free-3000': 'a dev server listens on :3000 and a build would overwrite its .next/',
+};
 
 const SEVERITIES = ['CRITICAL', 'WARNING', 'SUGGESTION'];
 const SHARED = ['server/src/vendor/shared/', 'client/src/vendor/shared/'];
@@ -129,6 +141,21 @@ function matches(rule, path) {
 
 const applicableChecks = (paths) => CHECKS.filter((c) => paths.some((p) => c.when.test(p)));
 
+/** Checks to run for `paths`; with `full`, the FULL_CHECKS too, each with `skip` set when `env` lacks what it needs. */
+export function selectChecks(paths, full, env) {
+  const extra = full ? FULL_CHECKS.filter((c) => paths.some((p) => c.when.test(p))) : [];
+  const has = { docker: env.docker, 'free-3000': !env.port3000Busy };
+  return [...applicableChecks(paths), ...extra.map(({ needs, ...c }) => (has[needs] ? c : { ...c, skip: SKIP_REASON[needs] }))];
+}
+
+function probeEnv() {
+  const lsof = spawnSync('lsof', ['-iTCP:3000', '-sTCP:LISTEN', '-t'], { encoding: 'utf8' });
+  return {
+    docker: spawnSync('docker', ['info'], { stdio: 'ignore' }).status === 0,
+    port3000Busy: lsof.status === 0 && lsof.stdout.trim() !== '',
+  };
+}
+
 function collect() {
   repo();
   const s = snapshot();
@@ -180,11 +207,16 @@ function collect() {
   );
 }
 
-function runChecks() {
+function runChecks(full) {
   const r = repo();
   const before = snapshot();
   const results = [];
-  for (const c of applicableChecks(before.allPaths)) {
+  for (const c of selectChecks(before.allPaths, full, full ? probeEnv() : {})) {
+    if (c.skip) {
+      process.stderr.write(`> ${c.name}: skipped: ${c.skip}\n`);
+      results.push({ name: c.name, cmd: c.cmd, ok: true, skipped: c.skip, tail: '' });
+      continue;
+    }
     process.stderr.write(`> ${c.name}: ${c.cmd}\n`);
     const res = spawnSync(c.cmd, { cwd: c.cwd, shell: true, encoding: 'utf8', maxBuffer: 1 << 28 });
     const ok = res.status === 0;
@@ -195,7 +227,7 @@ function runChecks() {
   if (after.diffHash !== before.diffHash) {
     results.push({ name: 'checks left the working tree unchanged', ok: false, tail: 'A check modified or created non-ignored files.' });
   }
-  writeFileSync(r.checksPath, JSON.stringify({ diff_hash: after.diffHash, results }, null, 2));
+  writeFileSync(r.checksPath, JSON.stringify({ diff_hash: after.diffHash, full, results }, null, 2));
   console.log(JSON.stringify(results, null, 2));
 }
 
@@ -243,7 +275,7 @@ function summary(verdict, checks, findings) {
   const section = (title, list) => (list.length ? [`\n### ${title}`, ...list.map(line)] : []);
   return [
     `## PR self-review: ${verdict}`,
-    `Checks: ${checks.length ? checks.map((c) => `${c.ok ? 'pass' : 'FAIL'} ${c.name}`).join(' · ') : 'none applicable'}`,
+    `Checks: ${checks.length ? checks.map((c) => `${c.skipped ? 'skip' : c.ok ? 'pass' : 'FAIL'} ${c.name}`).join(' · ') : 'none applicable'}`,
     `Findings: ${count((f) => f.blocking)} blocking · ${count((f) => f.severity === 'CRITICAL')} critical · ` +
       `${count((f) => f.severity === 'WARNING')} warning · ${count((f) => f.severity === 'SUGGESTION')} suggestion · ` +
       `${count((f) => f.waived)} waived · ${count((f) => f.outside_diff)} outside diff`,
@@ -310,7 +342,9 @@ function hook() {
   }
 }
 
-const [command, arg] = process.argv.slice(2);
-const commands = { collect, checks: runChecks, record: () => record(arg), check, hook };
-if (!commands[command]) die('usage: pr-self-review.mjs collect | checks | record <findings.json> | check | hook');
-commands[command]();
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [command, arg] = process.argv.slice(2);
+  const commands = { collect, checks: () => runChecks(arg === '--full'), record: () => record(arg), check, hook };
+  if (!commands[command]) die('usage: pr-self-review.mjs collect | checks [--full] | record <findings.json> | check | hook');
+  commands[command]();
+}

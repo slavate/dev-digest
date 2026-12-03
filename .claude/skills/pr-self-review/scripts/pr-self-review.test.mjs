@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'pr-self-review.mjs');
+const { selectChecks } = await import(SCRIPT);
 
 function repo() {
   const dir = mkdtempSync(join(tmpdir(), 'pr-self-review-'));
@@ -147,4 +148,15 @@ test('record refuses to run without fresh checks', () => {
   const r = repo();
   r.put('.git/findings.json', '{"findings":[]}');
   assert.equal(r.run(['record', '.git/findings.json']).status, 1);
+});
+
+test('checks --full adds it-tests and the client build, skipped when the environment lacks what they need', () => {
+  const names = (list) => list.map((c) => `${c.name}${c.skip ? ' (skip)' : ''}`);
+  const paths = ['server/src/a.ts', 'client/src/b.tsx'];
+  assert.ok(!names(selectChecks(paths, false, {})).some((n) => /integration|build/.test(n)));
+  const ok = names(selectChecks(paths, true, { docker: true, port3000Busy: false }));
+  assert.ok(ok.includes('server: integration tests') && ok.includes('client: build'));
+  const blocked = selectChecks(paths, true, { docker: false, port3000Busy: true }).filter((c) => c.skip);
+  assert.deepEqual(blocked.map((c) => c.name), ['server: integration tests', 'client: build']);
+  assert.deepEqual(names(selectChecks(['e2e/x.ts'], true, { docker: true, port3000Busy: false })), ['e2e: typecheck']);
 });

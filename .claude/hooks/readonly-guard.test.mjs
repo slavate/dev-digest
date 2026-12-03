@@ -115,3 +115,28 @@ test('blocks an unknown mode', () => {
   assert.match(bash(undefined, 'git status'), /unknown guard mode/);
   assert.ok(check({ tool_name: 'Read', tool_input: { file_path: 'a.ts' } }, 'other'));
 });
+
+test('allows && chains of allowed commands in one package, and checks every part', () => {
+  for (const cmd of [
+    'cd server && pnpm typecheck && pnpm exec vitest run',
+    'cd reviewer-core && npm run typecheck && npm test',
+    'git status --short && git diff --stat',
+  ]) assert.equal(bash('verify', cmd), null, cmd);
+  for (const cmd of [
+    'cd server && pnpm typecheck && rm -rf x',
+    'cd server && pnpm typecheck && cd ../client && pnpm test',
+    'cd server && pnpm typecheck && pnpm test -- -u',
+    'git status && echo x > f',
+    'git status &&& touch x',
+    'git status&&touch x',
+  ]) assert.notEqual(bash('verify', cmd), null, cmd);
+});
+
+test('verify may run the stored checks; review may not', () => {
+  const CHECKS = 'node .claude/skills/pr-self-review/scripts/pr-self-review.mjs checks';
+  assert.equal(bash('verify', CHECKS), null);
+  assert.equal(bash('verify', `${CHECKS} --full`), null);
+  assert.notEqual(bash('review', CHECKS), null);
+  assert.notEqual(bash('verify', `${CHECKS} --fix`), null);
+  assert.notEqual(bash('verify', 'node .claude/skills/pr-self-review/scripts/pr-self-review.mjs record f.json'), null);
+});

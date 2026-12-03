@@ -40,3 +40,12 @@ test('guards file tools', () => {
   assert.equal(check({ tool_name: 'Read', tool_input: { file_path: '/repo/server/clones/a/b.ts' } }), null);
   assert.equal(check({ tool_name: 'Edit', tool_input: { file_path: '/repo/server/src/app.ts' } }), null);
 });
+
+test('blocks hand edits of the stored pr-self-review results, allows the script', () => {
+  for (const tool_name of ['Edit', 'Write']) {
+    assert.notEqual(check({ tool_name, tool_input: { file_path: '/repo/.git/pr-self-review.checks.json' } }), null);
+    assert.notEqual(check({ tool_name, tool_input: { file_path: '/repo/.git/pr-self-review.json' } }), null);
+  }
+  assert.equal(check({ tool_name: 'Read', tool_input: { file_path: '/repo/.git/pr-self-review.checks.json' } }), null);
+  assert.equal(bash('node .claude/skills/pr-self-review/scripts/pr-self-review.mjs checks --full'), null);
+});

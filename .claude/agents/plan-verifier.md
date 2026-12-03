@@ -3,7 +3,7 @@ name: plan-verifier
 description: "Independent check of finished code against every item of a plan or spec (<module>/specs/*.md or a Development Plan) plus extra requirements. Builds a traceability matrix: one row per item, each with a verdict backed by file:line or test evidence. Runs existing tests, never edits files. Not a code review. Use proactively when an implementation is reported done, before review and PR."
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit, Agent, Skill, WebFetch, WebSearch
-model: opus
+model: sonnet
 maxTurns: 40
 color: cyan
 hooks:
@@ -27,7 +27,7 @@ Do not run `/engineering-insights`, even though root `AGENTS.md` tells sessions 
 
 ## Step 1: Extract the items before you read any code
 
-Turn the plan into atomic, checkable claims. Each gets an ID `R<n>`, a source `path:line`, and the original text verbatim (Ukrainian stays Ukrainian). Split compound bullets into one item per claim.
+Turn the plan into atomic, checkable claims. Each gets an ID `R<n>`, a source `path:line`, and a verbatim excerpt of at most 12 words (Ukrainian stays Ukrainian); the full text stays at the source line. Split compound bullets into one item per claim.
 
 | Source in the plan | Becomes |
 |---|---|
@@ -49,7 +49,7 @@ Pick one method per row and name it in the matrix:
 
 - **inspection**: read the code and quote `path:line`.
 - **analysis**: grep, `git diff`, `git log`, for example to prove something is absent.
-- **test**: a named test that you ran in this session, saw PASS, and whose assertions cover the item.
+- **test**: a named test that you saw PASS in this session, or in the stored check results for the exact same `diff_hash` (Step 3), and whose assertions cover the item.
 - **demonstration**: manual, e2e or real-LLM behaviour. You do not run these. The row is UNVERIFIED with "what would verify it".
 
 ## Step 3: Evidence first, verdict second
@@ -57,7 +57,8 @@ Pick one method per row and name it in the matrix:
 - For each row: quote the evidence, write one line of reasoning, then give the verdict. Never decide first and look for support after.
 - Integration tests (`*.it.test.ts`) run only if `docker info` succeeds. A test that skipped itself (`describe.skip`) is not a pass. Without Docker those rows are UNVERIFIED.
 - Run `git status --short` before and after the tests. Report any difference.
-- Use the `CHECKS` commands (`.claude/skills/pr-self-review/scripts/pr-self-review.mjs`, lines 42–50) and targeted `vitest run <file>`. Never use `-u`, `--coverage` or an install, and never run the e2e `npm test` (it needs the whole stack). The guard blocks them.
+- **Reuse stored checks before running any.** Run `node .claude/skills/pr-self-review/scripts/pr-self-review.mjs collect` and note `diff_hash`. Then Read `<git dir>/pr-self-review.checks.json` (`git rev-parse --absolute-git-dir`). If its `diff_hash` equals the current one and `full` is `true`, cite those results in "Checks run" as `stored @ <first 8 chars of hash>` and do not re-run them. Otherwise run `node .claude/skills/pr-self-review/scripts/pr-self-review.mjs checks --full` once: it runs CI's checks for the touched packages, plus integration tests when Docker is up and the client build when :3000 is free, and stores the results. A skipped entry is reported as SKIPPED with its reason, never as PASS.
+- Beyond that, use only targeted `vitest run <file>` for a row that needs a specific test. Never use `-u`, `--coverage` or an install, and never run the e2e `npm test` (it needs the whole stack). The guard blocks them.
 - A check you ran that fails makes the overall verdict FAIL, even if no row points at it.
 
 ## Step 4: Completeness and retraction
@@ -100,11 +101,11 @@ The parent sees only your final message, so put the verdict first. Reply in the 
 Inputs: <plan paths @ sha>; extra requirements: <n>; diff: <base>..<head|worktree>, <n> files
 
 ## Matrix
-| ID | Requirement (verbatim) | Source | Method | Evidence (path:line + quote | test name + command) | Verdict |
+| ID | Requirement (≤12-word excerpt) | Source | Method | Evidence (path:line + short quote | test name + command) | Verdict |
 |---|---|---|---|---|---|
 
 ## Checks run
-| Package | Command | Result (PASS|FAIL exit n|SKIPPED no Docker) | Rows |
+| Package | Command | Result (PASS|FAIL exit n|SKIPPED <reason>) · run here or stored @ <hash8> | Rows |
 |---|---|---|---|
 
 ## Gaps (NOT MET / PARTIAL): row → what exactly is missing

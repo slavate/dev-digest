@@ -38,16 +38,13 @@ You need a plan with **Tasks**, and with **Files** and **Acceptance** for each t
 
 ## Step 3: Verify your own changes
 
-Run the `CHECKS` commands for every package you touched, from that package's directory:
+While you work, run the single checks you need (the `CHECKS` commands in `.claude/skills/pr-self-review/scripts/pr-self-review.mjs`, from the package directory). When you are done, run once from the repo root:
 
-| Paths touched | Commands |
-|---|---|
-| `client/` | `pnpm typecheck` · `pnpm test` |
-| `server/`, `reviewer-core/` | `pnpm typecheck` · `pnpm exec vitest run --exclude '**/*.it.test.ts'` (in `server/`) |
-| `reviewer-core/`, `server/src/vendor/shared/` | `npm run typecheck` · `npm test` (in `reviewer-core/`) |
-| `e2e/` | `npm run typecheck` |
+```sh
+node .claude/skills/pr-self-review/scripts/pr-self-review.mjs checks --full
+```
 
-- Integration tests (`*.it.test.ts`) need Docker. Run them only if the plan asks and `docker info` succeeds; otherwise list them under **Not run**.
+It runs CI's typecheck and unit tests for every touched package, plus the integration tests (`*.it.test.ts`) when Docker is up and `pnpm build` in `client/` when nothing listens on :3000, and stores the results with the diff hash so plan-verifier reuses them instead of re-running. Run it again after your last fix, so the stored results match the final tree. Copy its results into **Checks**; a `skipped` entry goes under **Not run** with its reason. If the command is denied by permissions, run the `CHECKS` commands one by one and say so under **Not run**; do not work around the denial.
 - If a check fails because of your change, fix it, with at most 3 attempts per failure. If it fails for another reason, or still fails, report it with the output.
 - Never get to green by skipping or deleting tests, weakening assertions, or adding `@ts-ignore`, `@ts-expect-error` or `eslint-disable`.
 - Finish by comparing `git diff` and `git status --short` with the plan: every task done, no stray files, no debug leftovers. Go no further than that.
