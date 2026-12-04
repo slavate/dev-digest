@@ -40,6 +40,9 @@ flowchart TD
   SETTINGS -->|"/settings · /providers"| API
 ```
 
+The PR page's Files changed tab (smart grouping by role, findings on the diff):
+[docs/smart-diff.md](docs/smart-diff.md).
+
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated
 `_components/<Name>/` folders, each with its own `*.test.tsx`.

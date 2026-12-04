@@ -5,6 +5,7 @@
 import React from "react";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { type Line } from "../helpers";
+import { markerRowStyle, type LineAnnotation } from "../annotations";
 import { s, lineRowFor, lineSignFor } from "../styles";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
@@ -14,11 +15,13 @@ export function CodeLine({
   path,
   threads,
   commenting,
+  annotation,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
+  annotation?: LineAnnotation;
 }) {
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
@@ -41,7 +44,7 @@ export function CodeLine({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={lineRowFor(ln.kind)}>
+      <div style={{ ...lineRowFor(ln.kind), ...(annotation?.marker ? markerRowStyle(annotation.marker.color) : {}) }}>
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button
@@ -62,6 +65,9 @@ export function CodeLine({
         <span className="mono" style={s.lineText}>
           {ln.text || " "}
         </span>
+        {annotation?.marker && (
+          <span style={{ ...s.marker, color: annotation.marker.color }}>{annotation.marker.label}</span>
+        )}
       </div>
 
       {commenting &&
@@ -69,6 +75,8 @@ export function CodeLine({
         threads.map((th) => (
           <CommentThreadView key={th.rootId} thread={th} commenting={commenting} path={path} />
         ))}
+
+      {annotation && <div style={cs.thread}>{annotation.content}</div>}
 
       {commenting && composing && target && (
         <InlineComposer

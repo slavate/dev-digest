@@ -22,13 +22,14 @@ export const s = {
   filePath: {
     fontSize: 13,
     fontWeight: 500,
-    flex: 1,
+    flex: "0 1 auto",
     minWidth: 0,
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   } satisfies CSSProperties,
-  fileStat: { fontSize: 12 } satisfies CSSProperties,
+  fileDot: { width: 8, height: 8, borderRadius: "50%", flexShrink: 0 } satisfies CSSProperties,
+  fileStat: { fontSize: 12, marginLeft: "auto" } satisfies CSSProperties,
   addText: { color: "var(--code-add-text)" } satisfies CSSProperties,
   delText: { color: "var(--code-del-text)" } satisfies CSSProperties,
   fileBody: {
@@ -57,6 +58,7 @@ export const s = {
     userSelect: "none",
     flexShrink: 0,
   } satisfies CSSProperties,
+  marker: { fontSize: 11, fontWeight: 600, padding: "0 12px", flexShrink: 0, alignSelf: "center" } satisfies CSSProperties,
   lineText: {
     flex: 1,
     whiteSpace: "pre-wrap",

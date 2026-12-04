@@ -1,11 +1,18 @@
 "use client";
 
 import React from "react";
-import { SectionLabel, Button } from "@devdigest/ui";
+import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+import { SectionLabel, Button, SEV } from "@devdigest/ui";
 import { DiffViewer, type DiffCommentApi } from "@/components/diff-viewer";
 import { usePrComments, useCreatePrComment } from "@/lib/hooks/reviews";
+import { smartDiffQueryOptions } from "@/lib/hooks/smart-diff";
 import { notify } from "@/lib/toast";
 import type { PrFile } from "@devdigest/shared";
+import { groupFiles } from "./smart-diff";
+import { useFindingAnnotations } from "./use-finding-annotations";
+import { SmartDiffGroups, type FlaggedByRole } from "./_components/SmartDiffGroups/SmartDiffGroups";
+import { s, segmentFor } from "./styles";
 
 interface DiffTabProps {
   prId: string | null;
@@ -13,15 +20,35 @@ interface DiffTabProps {
   files: PrFile[];
   /** Inline commenting is offered only on open PRs (GitHub rejects otherwise). */
   canComment?: boolean;
+  /** For the "open on GitHub" links of the inline finding cards. */
+  repoFullName?: string | null;
+  headSha?: string | null;
 }
 
-export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
+export function DiffTab({ prId, filesCount, files, canComment, repoFullName, headSha }: DiffTabProps) {
+  const t = useTranslations("prReview.smartDiff");
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
+  const { data: smartDiff } = useQuery(smartDiffQueryOptions(prId ?? ""));
+  const { annotations, flaggedPaths } = useFindingAnnotations({ prId, repoFullName, headSha });
   // Comments start hidden so the diff is clean by default — toggle to reveal.
   const [showComments, setShowComments] = React.useState(false);
+  const [order, setOrder] = React.useState<"smart" | "original">("smart");
 
   const commentCount = comments?.length ?? 0;
+  const additions = files.reduce((n, f) => n + f.additions, 0);
+  const deletions = files.reduce((n, f) => n + f.deletions, 0);
+
+  const groups = React.useMemo(() => groupFiles(files, smartDiff), [files, smartDiff]);
+  const flagged = React.useMemo(() => {
+    const out: FlaggedByRole = {};
+    for (const g of groups) {
+      const sevs = g.files.flatMap((f) => flaggedPaths.get(f.path) ?? []);
+      const top = sevs.includes("CRITICAL") ? "CRITICAL" : sevs.includes("WARNING") ? "WARNING" : sevs[0];
+      if (top) out[g.role] = { count: sevs.length, color: SEV[top].c };
+    }
+    return out;
+  }, [groups, flaggedPaths]);
 
   const commenting: DiffCommentApi = {
     comments: comments ?? [],
@@ -57,9 +84,32 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
           ) : undefined
         }
       >
-        Files changed · {filesCount} files
+        Files changed
       </SectionLabel>
-      <DiffViewer files={files} commenting={commenting} />
+      <div style={s.bar}>
+        <span className="mono tnum" style={s.stats}>
+          {t("filesCount", { count: filesCount })} · <span style={s.addText}>+{additions}</span>{" "}
+          <span style={s.delText}>−{deletions}</span>
+        </span>
+        <div style={s.segmented}>
+          {(["smart", "original"] as const).map((o) => (
+            <button
+              key={o}
+              type="button"
+              aria-pressed={order === o}
+              onClick={() => setOrder(o)}
+              style={segmentFor(order === o)}
+            >
+              {t(o === "smart" ? "smartOrder" : "originalOrder")}
+            </button>
+          ))}
+        </div>
+      </div>
+      {order === "smart" && smartDiff ? (
+        <SmartDiffGroups groups={groups} flagged={flagged} commenting={commenting} annotations={annotations} />
+      ) : (
+        <DiffViewer files={files} commenting={commenting} annotations={annotations} />
+      )}
     </section>
   );
 }
