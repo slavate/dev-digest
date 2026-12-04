@@ -30,6 +30,7 @@
     "fastify-type-provider-zod": "^4.0.2",
     "graphology": "^0.26.0",
     "graphology-metrics": "^2.4.2",
+    "ignore": "^7.0.17",
     "js-tiktoken": "^1.0.21",
     "octokit": "^4.1.4",
     "openai": "^4.104.0",

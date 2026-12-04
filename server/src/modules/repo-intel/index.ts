@@ -10,3 +10,5 @@ export * from './constants.js';
 export * from './service.js';
 export * from './repository.js';
 export { default as repoIntelRoutes } from './routes.js';
+export { walkClone, loadGitignore } from './pipeline/walk.js';
+export type { WalkResult, WalkStats } from './pipeline/walk.js';

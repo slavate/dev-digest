@@ -98,6 +98,17 @@ describe('walkClone', () => {
     expect(MAX_INDEXED_FILES).toBe(5000);
   });
 
+  it('skips files and directories matched by the root .gitignore', async () => {
+    await writeFileAt(root, '.gitignore', 'generated/\n*.gen.ts\n');
+    await writeFileAt(root, 'src/a.ts', 'export {}');
+    await writeFileAt(root, 'src/schema.gen.ts', 'export {}');
+    await writeFileAt(root, 'generated/client.ts', 'export {}');
+    await writeFileAt(root, 'src/generated/types.ts', 'export {}');
+
+    const result = await walkClone(root);
+    expect(result.files).toEqual(['src/a.ts']);
+  });
+
   it('does not follow symlinks (returns cleanly even if root contains one)', async () => {
     await writeFileAt(root, 'src/a.ts', 'export {}');
     // We don't create a symlink (cross-platform pain in CI); just verify
