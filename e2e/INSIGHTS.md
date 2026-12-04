@@ -24,6 +24,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Recurring Errors & Fixes
 
+- 2026-12-04 — Supersedes 2026-11-21 (flow 05 still fails): fixed — `specs/05-pr-diff.flow.json` now waits for the PR title before `open the PR row`; `../scripts/e2e.sh` 8/8 on feature/smart-diff — any new flow that clicks a PR row must `wait --text <title>` first (the list fetch tries a GitHub sync first and renders late).
+
 - 2026-11-21 — Supersedes 2026-11-20 open question: the `open the PR row` failure is the race — adding `wait --text "Add rate limiting to public API endpoints"` before the click made flow 04 pass — `specs/04-pr-findings.flow.json` — flow 05 (`specs/05-pr-diff.flow.json`) still lacks that step and still fails; add it there.
 
 - 2026-11-20 — `npm i -g agent-browser` fails with EACCES when the npm prefix is root-owned `/usr/local` — `run.ts` `BIN` — install with `npm i -g --prefix ~/.npm-global agent-browser` and run `AGENT_BROWSER_BIN=~/.npm-global/bin/agent-browser ../scripts/e2e.sh` (the env var passes through `e2e.sh`); no sudo needed.
