@@ -116,5 +116,22 @@
   },
   "findingsSummary": {
     "ariaLabel": "Findings: {critical} critical, {warning} warning, {suggestion} suggestion"
+  },
+  "intent": {
+    "label": "Intent",
+    "unclear": "Intent unclear",
+    "confidence": {
+      "high": "High confidence",
+      "medium": "Medium confidence",
+      "low": "Low confidence"
+    },
+    "inScope": "IN SCOPE",
+    "outOfScope": "OUT OF SCOPE",
+    "riskAreas": "RISK AREAS",
+    "rederive": "Re-derive",
+    "derive": "Derive intent",
+    "emptyTitle": "No intent derived yet",
+    "emptyBody": "Derive why this PR exists from its title, description and linked issues.",
+    "error": "Could not load the PR intent"
   }
 }

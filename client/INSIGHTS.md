@@ -52,6 +52,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Recurring Errors & Fixes
 
+- 2026-12-03 — Spreading a `CSSProperties` helper into a component's props (`<Badge {...tint(c)}>`) skips TypeScript's excess-property check, so a wrong prop name passes typecheck and is dropped: `@devdigest/ui` `Badge` takes `bg`, not `background` — `IntentCard/styles.ts` `tint` — pass `color`/`bg` explicitly to DS components; spread only into `style`.
+
 - 2026-12-01 — Tints built as `color + "1a"` silently render no background when `color` is a CSS var (fallback `var(--text-secondary)` → invalid `var(...)1a`) — was in `AgentCard/styles.ts` `modelChip` — use `color-mix(in srgb, ${color} 12%, transparent)` for any tint whose colour may be a token.
 - 2026-12-01 — Running `pnpm build` in `client/` while `pnpm dev` is serving :3000 overwrites the shared `.next/`, and the dev server then answers 500 on every route (seen on `/repos/:id/pulls` and `/repos/:id/conventions`) — `client/.next` — check `lsof -iTCP:3000 -sTCP:LISTEN` first; build from a scratch copy of `client/` (see the 2026-11-30 What Works entry), or restart `pnpm dev` afterwards.
 

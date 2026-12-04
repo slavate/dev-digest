@@ -1,4 +1,7 @@
 {
+  "permissions": {
+    "allow": ["Bash(node .claude/skills/pr-self-review/scripts/pr-self-review.mjs checks:*)"]
+  },
   "hooks": {
     "PreToolUse": [
       {

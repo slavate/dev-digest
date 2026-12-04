@@ -69,7 +69,7 @@ flowchart TB
     polling["polling<br/>/repos/:id/poll"]
   end
   subgraph Review["Review & runs"]
-    reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
+    reviews["reviews<br/>/pulls/:id/review · /pulls/:id/intent(/refresh) · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
   end
   subgraph Agents["Agents"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
@@ -130,6 +130,12 @@ What the reviewer actually sends to the model is assembled in
   demo / test / not for production / do not flag" never descope the review — real
   defects are reported at full severity regardless. We deliberately do **not**
   keyword-scan untrusted text (a denylist only catches one phrasing).
+- **PR intent** (`modules/reviews/intent.ts`) is derived once per run, after the
+  diff loads, by the cheap `review_intent` feature model from the title, body,
+  same-repo issues, linked plan/spec docs, branch, commits and changed paths. Confidence is
+  computed in code, the result is stored in `pr_intent` (reused while the input hash is
+  unchanged) and rendered after `## PR description` as untrusted data that never lowers
+  severity. Best-effort: any failure logs `Intent unavailable` and the review continues.
 - **Skills** linked to the agent are added as `### <name>` blocks, in link order,
   only when enabled both globally and on the link. They are not wrapped as
   untrusted: importing someone's skill means trusting its instructions.

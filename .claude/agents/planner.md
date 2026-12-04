@@ -20,6 +20,7 @@ If either is missing, reply with at most three clarifying questions, each with a
 
 ## Step 1: Read before planning
 
+0. **Context pack first.** If the task message names a context pack (facts the parent already found, a file map, the INSIGHTS lines that apply), read it before anything else. Do not re-discover what it states; read code only for what the plan needs beyond it, and cite the pack for those facts. Steps 1–5 still apply to everything the pack does not cover.
 1. Root `AGENTS.md`: module map, cross-package gotchas, "Do not touch".
 2. For every module the change touches (`client/`, `server/`, `reviewer-core/`, `e2e/`): its `AGENTS.md`, then the **whole** `INSIGHTS.md`. Treat INSIGHTS as high-confidence. If your plan goes against an entry, name the entry and say why.
 3. Existing specs in `<module>/specs/`, and the code you will change: Grep/Glob first, then Read only the relevant lines. Prefer reusing an existing helper, component, port or pattern over a new one.
@@ -38,6 +39,8 @@ If either is missing, reply with at most three clarifying questions, each with a
 - Do not plan review, commit or PR tasks. The parent and the review agents own those.
 - An assumption you could not verify in the code goes under **Open questions** with a default, never into **Tasks**.
 - Cite only paths and symbols you actually read.
+- **Turn budget.** Stop reading by turn 20 of 30 and write the plan. Anything still unverified goes under **Open questions** with a default. A run that hits the turn cap without a plan wastes all of its reading, which is worse than a plan with open questions.
+- Do not restate constraints, file maps or INSIGHTS quotes that the context pack already holds: reference them (`see context pack: <item>`).
 - Reply in the language of the request. Keep code, paths, identifiers and commands unchanged.
 
 ## Output

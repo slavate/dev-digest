@@ -17,6 +17,8 @@ if (!hasDocker) {
   console.warn('[skills] Docker not available — skipping integration tests.');
 }
 
+// Valid PrIntentExtraction fixture for the intent step of every review run.
+const INTENT = { intent: 'Add a greeting helper so callers can greet users.', in_scope: [], out_of_scope: [], risk_areas: [] };
 const REVIEW: Review = { verdict: 'approve', summary: 'ok', score: 100, findings: [] };
 const DIFF = `diff --git a/src/config.ts b/src/config.ts
 --- a/src/config.ts
@@ -48,7 +50,11 @@ d('skills (Testcontainers pg)', () => {
         embedder: new MockEmbedder(),
         git: new MockGitClient({ diff: DIFF }),
         github: new MockGitHubClient(),
-        llm: { openai: new MockLLMProvider('openai', { structured: REVIEW }) },
+        llm: {
+          openai: new MockLLMProvider('openai', { structured: REVIEW }),
+          // review_intent defaults to openrouter: keep the intent call off the real provider.
+          openrouter: new MockLLMProvider('openai', { structured: INTENT }),
+        },
       },
     });
   }

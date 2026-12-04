@@ -16,6 +16,8 @@ const rule = (modes, pkgs, re, fixed = false) => ({ modes, pkgs, re, fixed });
 const RULES = [
   rule(BOTH, undefined, new RegExp(`^git (?:status|diff|log|show|blame|ls-files|rev-parse|merge-base|grep)${A}$`)),
   rule(BOTH, undefined, /^(?:PR_SELF_REVIEW_BASE=[\w./~^@-]+ )?node (?:[\w./-]*\/)?\.claude\/skills\/pr-self-review\/scripts\/pr-self-review\.mjs collect$/, true),
+  // Writes only its result file in the git dir (plus ignored build output); lets verify re-run all checks in one call.
+  rule(['verify'], [''], /^(?:PR_SELF_REVIEW_BASE=[\w./~^@-]+ )?node (?:[\w./-]*\/)?\.claude\/skills\/pr-self-review\/scripts\/pr-self-review\.mjs checks(?: --full)?$/, true),
   rule(['review'], ['server'], /^pnpm exec depcruise src --config \.\.\/\.claude\/skills\/onion-architecture\/assets\/dependency-cruiser\.cjs --output-type (?:err-long|err|json)$/, true),
   rule(['verify'], [''], /^docker info$/, true),
   rule(['verify'], ['server', 'client'], new RegExp(`^(?:pnpm typecheck|pnpm test(?: -- .*)?|pnpm exec vitest run${A}|\\./node_modules/\\.bin/vitest run${A})$`)),
@@ -58,13 +60,16 @@ export function check(input, mode) {
   if (cd) rest = rest.slice(cd[0].length);
   const deny = (why) => `${mode} mode: ${why}; only the allowlisted read-only commands may run`;
 
-  if (META.test(rest)) return deny('chaining, redirection, substitution and escapes are not allowed');
-  const entry = RULES.find((r) => r.modes.includes(mode) && (!r.pkgs || r.pkgs.includes(pkg)) && r.re.test(rest));
-  if (!entry) return deny(`"${rest}" is not on the list`);
-  if (!entry.fixed) {
-    const flag = badFlag(rest);
-    if (flag) return deny(`flag ${flag} can write files or change state`);
-    if (BAD_REPORTER.test(rest)) return deny('this --reporter can write files');
+  // `a && b`: every part must pass on its own (same package); any other metacharacter is still refused.
+  for (const part of rest.split(' && ')) {
+    if (META.test(part)) return deny('chaining (other than `&&`), redirection, substitution and escapes are not allowed');
+    const entry = RULES.find((r) => r.modes.includes(mode) && (!r.pkgs || r.pkgs.includes(pkg)) && r.re.test(part));
+    if (!entry) return deny(`"${part}" is not on the list`);
+    if (!entry.fixed) {
+      const flag = badFlag(part);
+      if (flag) return deny(`flag ${flag} can write files or change state`);
+      if (BAD_REPORTER.test(part)) return deny('this --reporter can write files');
+    }
   }
   return null;
 }

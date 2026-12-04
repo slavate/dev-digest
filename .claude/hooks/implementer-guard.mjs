@@ -27,6 +27,10 @@ export function check({ tool_name, tool_input = {} }) {
   if ((tool_name === 'Edit' || tool_name === 'Write') && /(^|\/)server\/clones\//.test(path)) {
     return 'server/clones/ holds runtime repo checkouts; do not edit it';
   }
+  // plan-verifier trusts these as evidence; only pr-self-review.mjs may write them.
+  if ((tool_name === 'Edit' || tool_name === 'Write') && /(^|\/)\.git\/pr-self-review\.[\w.]+$/.test(path)) {
+    return 'pr-self-review results are written only by pr-self-review.mjs; run `checks --full` instead';
+  }
   return null;
 }
 

@@ -27,6 +27,8 @@ const DIFF = `diff --git a/src/config.ts b/src/config.ts
    redisUrl: x,`;
 
 /** A Review fixture: one valid finding (line 11), one hallucinated (line 999). */
+// Valid PrIntentExtraction fixture for the intent step of every review run.
+const INTENT = { intent: 'Add a greeting helper so callers can greet users.', in_scope: [], out_of_scope: [], risk_areas: [] };
 const REVIEW_FIXTURE: Review = {
   verdict: 'request_changes',
   summary: 'Hardcoded Stripe secret introduced.',
@@ -119,6 +121,8 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
         git: new MockGitClient({ diff: DIFF }),
         llm: {
           [provider]: new MockLLMProvider(provider, { structured }),
+          // review_intent defaults to openrouter: keep the intent call off the real provider.
+          openrouter: new MockLLMProvider('openai', { structured: INTENT }),
         },
       },
     });
