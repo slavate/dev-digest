@@ -8,6 +8,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## What Works
 
+- 2026-12-04 — Smart Diff demo: dev-DB PR #15 (slavate/dev-digest, merged) is the only imported PR with all five roles incl. `client/pnpm-lock.yaml`; demo PR #19 has no docs file (4 groups); run only "Test Quality Reviewer" from the Run Review dropdown (~15 s, gives findings) — "Run all" includes General Reviewer, which times out after ~30 min — script `~/Movies/devdigest-smart-diff-demo.record.sh` — reuse it; detect run completion by polling `agent_runs.status` in psql, and read the finding file/line/title from `findings` to know what to scroll to.
+
 - 2026-11-21 — Demo videos: `agent-browser --session demo record start <file>.mp4 --cursor` … `record stop` records client-side navigation in one take, but needs `ffmpeg` on PATH (`brew install ffmpeg`); against the dev stack the PR list opens on the "Needs review" filter and a real PR's detail loads slowly (GitHub sync) — click "All" first and `wait --text "Agent runs"` instead of fixed pauses; script kept outside the repo.
 
 ## What Doesn't Work
@@ -17,6 +19,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-11-20 — `specs/` was already taken by flow files, so this package has no separate feature-spec folder; put e2e feature specs in the owning module's `specs/`.
 
 ## Tool & Library Notes
+
+- 2026-12-04 — On the PR detail page `agent-browser scroll up` doesn't scroll the inner scroll container and `scrollintoview "text=…"` reports ✓ but lands somewhere else; switching tabs keeps the scroll position, so the next group-header click fails with "covered by <h1>" (sticky PR title) — PR detail `?tab=diff` / `?tab=findings` — scroll with `eval` instead: reset `scrollTop` on every scrolled element, and `el.scrollIntoView({block:'center'})` on the element found by its text. Group open/closed state resets on tab switch (Core opens again).
 
 - 2026-11-21 — `find label "<aria-label>" hover` matches a non-form element by its `aria-label` and works for hover-only UI — `specs/08-pr-list-findings.flow.json` — give hover triggers a descriptive `aria-label` and target them this way; the seed has no `agent_runs`, so Timeline run rows can't be e2e-tested without extending `server/src/db/seed.ts`.
 
