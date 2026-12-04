@@ -122,7 +122,7 @@ export function FileCard({
               />
             ))
           )}
-          {outside.length > 0 && (
+          {outside.length > 0 && (!commenting || commenting.showComments) && (
             <div style={cs.outdatedWrap}>
               {annotations?.outsideTitle && <span style={cs.outdatedTitle}>{annotations.outsideTitle}</span>}
               {outside.map(([key, a]) => (

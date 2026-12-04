@@ -51,6 +51,30 @@ describe("FileCard annotations", () => {
     expect(screen.getByText("Far away finding")).toBeInTheDocument();
   });
 
+  it("hides outside annotations when comments are hidden and shows them without a commenting prop", () => {
+    const annotations: FileAnnotations = {
+      outsideTitle: "Findings outside the shown diff",
+      lines: new Map([["RIGHT:500", { content: <p>Far away finding</p> }]]),
+    };
+    const hidden = { comments: [], canComment: false, showComments: false, posting: false, onSubmit: async () => {} };
+    const { unmount } = renderCard({ annotations, commenting: hidden });
+    expect(screen.queryByText("Far away finding")).not.toBeInTheDocument();
+    unmount();
+    renderCard({ annotations });
+    expect(screen.getByText("Far away finding")).toBeInTheDocument();
+  });
+
+  it("keeps the marker label of an in-patch annotation but hides its content when comments are hidden", () => {
+    renderCard({
+      annotations: {
+        lines: new Map([["RIGHT:11", { marker: { color: "red", label: "blocker" }, content: <p>Finding body</p> }]]),
+      },
+      commenting: { comments: [], canComment: false, showComments: false, posting: false, onSubmit: async () => {} },
+    });
+    expect(screen.getByText("blocker")).toBeInTheDocument();
+    expect(screen.queryByText("Finding body")).not.toBeInTheDocument();
+  });
+
   it("shows no outside heading when every annotation is on a rendered line", () => {
     renderCard({
       annotations: {

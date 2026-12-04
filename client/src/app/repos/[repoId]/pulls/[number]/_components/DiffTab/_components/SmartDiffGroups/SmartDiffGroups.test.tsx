@@ -71,4 +71,9 @@ describe("SmartDiffGroups", () => {
     expect(header(/^Core/)).toHaveTextContent("● 1");
     expect(header(/^Core/)).toHaveTextContent("2 files");
   });
+
+  it("keeps the group header pinned while scrolling", () => {
+    renderGroups();
+    expect(header(/^Core/)).toHaveStyle({ position: "sticky" });
+  });
 });

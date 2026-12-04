@@ -76,7 +76,7 @@ export function CodeLine({
           <CommentThreadView key={th.rootId} thread={th} commenting={commenting} path={path} />
         ))}
 
-      {annotation && <div style={cs.thread}>{annotation.content}</div>}
+      {annotation && (!commenting || commenting.showComments) && <div style={cs.thread}>{annotation.content}</div>}
 
       {commenting && composing && target && (
         <InlineComposer

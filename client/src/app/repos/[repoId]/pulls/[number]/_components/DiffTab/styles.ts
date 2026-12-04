@@ -11,6 +11,7 @@ export const s = {
   stats: { fontSize: 13, color: "var(--text-secondary)" } satisfies CSSProperties,
   addText: { color: "var(--code-add-text)" } satisfies CSSProperties,
   delText: { color: "var(--code-del-text)" } satisfies CSSProperties,
+  empty: { margin: "0 0 12px", fontSize: 12.5, color: "var(--text-muted)" } satisfies CSSProperties,
   segmented: {
     display: "inline-flex",
     border: "1px solid var(--border)",

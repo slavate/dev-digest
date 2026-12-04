@@ -74,7 +74,12 @@
     "markerSuggestion": "suggestion",
     "outsideDiff": "Findings outside the shown diff",
     "findingsDot": "Has findings",
-    "groupFindings": "{count} files with findings"
+    "groupFindings": "{count} files with findings",
+    "filesChanged": "Files changed",
+    "showComments": "Show comments ({count})",
+    "hideComments": "Hide comments ({count})",
+    "commentFailed": "Couldn't post the comment to GitHub.",
+    "noReviewYet": "No review yet — run a review to see findings on the diff."
   },
   "list": {
     "breadcrumb": "Pull Requests",

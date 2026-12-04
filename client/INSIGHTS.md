@@ -25,6 +25,9 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Codebase Patterns
 
+- 2026-12-04 — After a review run, `["reviews", prId]` was refetched only by `FindingsTab.onRunDone` (SSE), which is mounted only on the Findings tab, so the Files changed annotations stayed stale; `pulls/[number]/page.tsx` now also refetches reviews + run history on the `usePrActiveRuns` running → idle edge (ref + effect with no deps array on purpose) — `page.tsx` `wasRunning` — hook anything that must refresh after a run on any tab there, not into a tab component.
+- 2026-12-04 — One Show/Hide comments toggle gates both GitHub threads and diff annotations (finding cards under the line and the "outside the shown diff" block) via `!commenting || commenting.showComments`; markers, file dots and group counters are never gated, and the button count includes dismissed findings while dots don't — `components/diff-viewer/CodeLine`, `FileCard`, `DiffTab` `commentCount` — reuse `DiffCommentApi.showComments` for any new inline overlay instead of adding a second visibility prop.
+
 - 2026-12-04 — Smart Diff counts findings client-side: `DiffTab/findings-on-diff.ts` `latestFindings` is a copy of server `modules/pulls/findings-summary.ts` `latestReviewPerAgent` (newest review per `agent_id ?? ''`, no status filter, dismissed excluded from counts), so diff dots match the PR-list badge; the server's `SmartDiff.finding_lines` is not read by the client (only path → role is) — change both rules together, or dots and badge drift.
 
 - 2026-12-01 — Decision: `/agents` with agents shows a "Select an agent" pane instead of redirecting to the first agent, because e2e `03-agents.flow.json` asserts `wait --url /agents` right after load and a client redirect would race it — `app/agents/_components/AgentsListView` — if you add a redirect, update that flow first.

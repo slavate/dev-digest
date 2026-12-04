@@ -30,12 +30,12 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
   const { data: smartDiff } = useQuery(smartDiffQueryOptions(prId ?? ""));
-  const { annotations, flaggedPaths } = useFindingAnnotations({ prId, repoFullName, headSha });
-  // Comments start hidden so the diff is clean by default — toggle to reveal.
-  const [showComments, setShowComments] = React.useState(false);
+  const { annotations, flaggedPaths, findingCounts, noReview } = useFindingAnnotations({ prId, repoFullName, headSha });
+  // One toggle for GitHub comments and finding cards; shown by default so findings are visible on open.
+  const [showComments, setShowComments] = React.useState(true);
   const [order, setOrder] = React.useState<"smart" | "original">("smart");
 
-  const commentCount = comments?.length ?? 0;
+  const commentCount = (comments?.length ?? 0) + files.reduce((n, f) => n + (findingCounts.get(f.path) ?? 0), 0);
   const additions = files.reduce((n, f) => n + f.additions, 0);
   const deletions = files.reduce((n, f) => n + f.deletions, 0);
 
@@ -61,7 +61,7 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
         setShowComments(true); // a just-posted comment shouldn't stay hidden
         return res;
       } catch (err) {
-        notify.error(err instanceof Error ? err.message : "Couldn't post the comment to GitHub.");
+        notify.error(err instanceof Error ? err.message : t("commentFailed"));
         throw err;
       }
     },
@@ -79,12 +79,12 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
               icon={showComments ? "EyeOff" : "Eye"}
               onClick={() => setShowComments((v) => !v)}
             >
-              {showComments ? "Hide comments" : "Show comments"} ({commentCount})
+              {t(showComments ? "hideComments" : "showComments", { count: commentCount })}
             </Button>
           ) : undefined
         }
       >
-        Files changed
+        {t("filesChanged")}
       </SectionLabel>
       <div style={s.bar}>
         <span className="mono tnum" style={s.stats}>
@@ -105,6 +105,7 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
           ))}
         </div>
       </div>
+      {noReview && <p style={s.empty}>{t("noReviewYet")}</p>}
       {order === "smart" && smartDiff ? (
         <SmartDiffGroups groups={groups} flagged={flagged} commenting={commenting} annotations={annotations} />
       ) : (

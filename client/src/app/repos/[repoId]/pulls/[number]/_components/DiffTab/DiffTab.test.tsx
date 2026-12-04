@@ -8,7 +8,7 @@ import messages from "../../../../../../../../messages/en/prReview.json";
 import shellMessages from "../../../../../../../../messages/en/shell.json";
 
 const mocks = vi.hoisted(() => ({
-  reviews: [] as unknown[],
+  reviews: [] as unknown[] | undefined,
   smartDiff: undefined as unknown,
   mutate: vi.fn(),
 }));
@@ -144,5 +144,46 @@ describe("DiffTab smart diff", () => {
     await renderTab();
     await user.click(await screen.findByText("Accept"));
     expect(mocks.mutate).toHaveBeenCalledWith({ findingId: "f-42", action: "accept", prId: "pr1" });
+  });
+
+  it("hides finding cards with the comments toggle but keeps the line marker and the file dot", async () => {
+    const user = userEvent.setup();
+    mocks.reviews = [review([finding()])];
+    await renderTab();
+    expect(screen.getByText("Hardcoded Stripe secret key")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Hide comments (1)" }));
+    expect(screen.queryByText("Hardcoded Stripe secret key")).not.toBeInTheDocument();
+    expect(screen.getByText("blocker")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Has findings" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show comments (1)" }));
+    expect(screen.getByText("Hardcoded Stripe secret key")).toBeInTheDocument();
+  });
+
+  it("shows the no-review hint when reviews resolved to empty, in both orders", async () => {
+    const user = userEvent.setup();
+    mocks.reviews = [];
+    await renderTab();
+    const hint = "No review yet — run a review to see findings on the diff.";
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Original order" }));
+    expect(screen.getByText(hint)).toBeInTheDocument();
+  });
+
+  it("shows no no-review hint while reviews load or once a review exists", async () => {
+    mocks.reviews = undefined;
+    await renderTab();
+    expect(screen.queryByText(/No review yet/)).not.toBeInTheDocument();
+    cleanup();
+    mocks.reviews = [review([finding()])];
+    await renderTab();
+    expect(screen.queryByText(/No review yet/)).not.toBeInTheDocument();
+  });
+
+  it("renders no Show/Hide comments button when there are no findings and no GitHub comments", async () => {
+    mocks.reviews = [];
+    await renderTab();
+    expect(screen.queryByRole("button", { name: /(Show|Hide) comments/ })).not.toBeInTheDocument();
   });
 });
