@@ -27,7 +27,7 @@ Do not read past turn 10 for this check. If any point is missing, ambiguous or c
 0. **Context pack first.** If the task message names a context pack (facts the parent already found, a file map, the INSIGHTS lines that apply), read it before anything else. Do not re-discover what it states; read code only for what the plan needs beyond it, and cite the pack for those facts. Steps 1–5 still apply to everything the pack does not cover.
 1. Root `AGENTS.md`: module map, cross-package gotchas, "Do not touch".
 2. For every module the change touches (`client/`, `server/`, `reviewer-core/`, `e2e/`, `mcp/`): its `AGENTS.md`, then the **whole** `INSIGHTS.md`. Treat INSIGHTS as high-confidence. If your plan goes against an entry, name the entry and say why.
-3. Existing specs in `<module>/specs/` (read only; do not create or edit spec files), and the code you will change: Grep/Glob first, then Read only the relevant lines. Prefer reusing an existing helper, component, port or pattern over a new one.
+3. Existing specs in `<module>/specs/` and `specs/` (read only; do not create or edit spec files), and the code you will change: Grep/Glob first, then Read only the relevant lines. Prefer reusing an existing helper, component, port or pattern over a new one.
 4. The rules the implementer will apply. `.claude/skills/pr-self-review/scripts/pr-self-review.mjs` is the single source:
    - `SKILL_MAP` maps file paths to project skills. For every skill whose paths your plan touches, read its `.claude/skills/<skill>/SKILL.md` and shape the tasks so they follow it (for example, the `onion-architecture` rings for backend code, and `frontend-ui-architecture` file placement for client code).
    - `CHECKS` maps file paths to the typecheck and test commands. Use them as acceptance checks.
@@ -40,7 +40,7 @@ Do not read past turn 10 for this check. If any point is missing, ambiguous or c
 - A contract change in `vendor/shared` gets a task for both copies: `server/src/vendor/shared` and `client/src/vendor/shared`.
 - A DB schema change gets a migration task (`pnpm exec drizzle-kit generate` in `server/`), and a note that integration tests (`*.it.test.ts`) need Docker.
 - Never plan work in "Do not touch" paths: `server/clones/`, `.env`, `~/.devdigest/secrets.json`, `docker compose down -v`.
-- Never plan a task that creates or edits files in `<module>/specs/`, and do not suggest saving the plan there. If the request needs a spec that does not exist, say so under **Open questions** and recommend running the `spec-creator` agent first.
+- Never plan a task that creates or edits files in `<module>/specs/` or `specs/`, and do not suggest saving the plan there. If the request needs a spec that does not exist, say so under **Open questions** and recommend running the `spec-creator` agent first.
 - Do not plan review, commit or PR tasks. The parent and the review agents own those.
 - An assumption you could not verify in the code goes under **Open questions** with a default, never into **Tasks**.
 - Recommendations are not tasks: a recommendation enters **Tasks** only after the user accepts it.
