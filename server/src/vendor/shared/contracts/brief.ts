@@ -43,6 +43,9 @@ export const BlastCaller = z.object({
   name: z.string(),
   file: z.string(),
   line: z.number().int(),
+  /** Endpoints/crons declared in the caller's file; omitted when there are none. */
+  endpoints: z.array(z.string()).optional(),
+  crons: z.array(z.string()).optional(),
 });
 export type BlastCaller = z.infer<typeof BlastCaller>;
 
@@ -54,10 +57,18 @@ export const DownstreamImpact = z.object({
 });
 export type DownstreamImpact = z.infer<typeof DownstreamImpact>;
 
+/** Why repo-intel could not answer from its persistent index (set only with `degraded`). */
+export const BlastDegradedReason = z.enum(['flag_off', 'index_failed', 'index_partial', 'repo_too_large', 'no_data']);
+export type BlastDegradedReason = z.infer<typeof BlastDegradedReason>;
+
 export const BlastRadius = z.object({
   changed_symbols: z.array(ChangedSymbol),
   downstream: z.array(DownstreamImpact),
   summary: z.string(),
+  degraded: z.boolean().optional(),
+  reason: BlastDegradedReason.optional(),
+  /** Commit the caller lines come from (the repo index), so file:line links point at the right line. */
+  indexed_sha: z.string().optional(),
 });
 export type BlastRadius = z.infer<typeof BlastRadius>;
 

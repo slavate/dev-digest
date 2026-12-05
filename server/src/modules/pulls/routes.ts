@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { and, desc, eq, inArray, isNull, sum } from 'drizzle-orm';
+import { z } from 'zod';
 import type { PrMeta, PrDetail, GitHubClient, PrReviewComment, PrFindingsSummary } from '@devdigest/shared';
 import { PrCommentInput } from '@devdigest/shared';
 import * as t from '../../db/schema.js';
@@ -24,7 +25,10 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const { container } = app;
 
-  app.get('/repos/:id/pulls', { schema: { params: IdParams } }, async (req): Promise<PrMeta[]> => {
+  // `sync=false`: read-only callers (MCP) resolve a PR number without GitHub writes.
+  const ListQuery = z.object({ sync: z.enum(['true', 'false']).optional() });
+
+  app.get('/repos/:id/pulls', { schema: { params: IdParams, querystring: ListQuery } }, async (req): Promise<PrMeta[]> => {
     const { workspaceId } = await getContext(container, req);
     const [repo] = await container.db
       .select()
@@ -33,10 +37,12 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
     if (!repo) throw new NotFoundError('Repo not found');
 
     let gh: GitHubClient | null = null;
-    try {
-      gh = await container.github();
-    } catch (err) {
-      app.log.warn({ err }, 'GitHub client unavailable (no token / offline); serving persisted PRs');
+    if (req.query.sync !== 'false') {
+      try {
+        gh = await container.github();
+      } catch (err) {
+        app.log.warn({ err }, 'GitHub client unavailable (no token / offline); serving persisted PRs');
+      }
     }
 
     // Local-first: sync from GitHub when a token is configured, but never

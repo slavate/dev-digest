@@ -123,7 +123,7 @@ export const sequence = (...replies: Reply[]) => {
   return () => replies[Math.min(i++, replies.length - 1)]!;
 };
 
-/** Routes are keyed "METHOD /path"; an unlisted route answers 404. `calls` logs every request. */
+/** Routes are keyed "METHOD /path"; an unlisted route answers 404. `calls` logs every request with its query string. */
 export function fakeApi(routes: Record<string, Route> = {}) {
   const calls: string[] = [];
   const bodies: unknown[] = [];
@@ -143,8 +143,9 @@ export function fakeApi(routes: Record<string, Route> = {}) {
   };
   const fetchImpl: typeof fetch = async (input, init) => {
     init?.signal?.throwIfAborted();
-    const key = `${init?.method ?? 'GET'} ${new URL(String(input)).pathname}`;
-    calls.push(key);
+    const url = new URL(String(input));
+    const key = `${init?.method ?? 'GET'} ${url.pathname}`;
+    calls.push(key + url.search);
     if (init?.body) bodies.push(JSON.parse(String(init.body)));
     const route = all[key] ?? apiError(404, 'Not found');
     const reply = typeof route === 'function' ? await route() : route;

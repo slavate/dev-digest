@@ -14,6 +14,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Codebase Patterns
 
+- 2026-12-05 — Read tools resolve `repo` + PR number through `findPullId(api, repo, pr, { sync: false })`, which calls `GET /repos/:id/pulls?sync=false` (no GitHub sync, no DB write); `run_agent_on_pr` uses the same helper with the default (writing) sync, and both share `prNotFound` — `src/api.ts`, `src/server.ts` `get_blast_radius` — reuse it for any new PR-scoped read tool; `test/fake-api.ts` `calls` now records the query string, so assert `…/pulls?sync=false` to prove the read stays read-only.
+
 ## Tool & Library Notes
 
 - 2026-12-04 — SDK 2.4.0 answers invalid tool arguments with a tool result `isError: true` whose text carries the schema's own message, not with a rejected `callTool` — `src/server.ts` `agentId` / `runId` (`z.guid({ error })`) — put the next step into the Zod `error` option, and assert on `isError` + text in tests.

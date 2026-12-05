@@ -71,7 +71,7 @@ Claude Code asks for confirmation before each `run_agent_on_pr` call
 | `run_agent_on_pr` | `repo`, `pr`, `agent` | verdict and findings of a run. **Costs money** (LLM call) |
 | `get_findings` | `run_id`, `severity?`, `limit?` (20, max 50), `offset?` | status, verdict and findings of a run |
 | `get_conventions` | `repo`, `limit?` (30, max 50), `offset?` | accepted conventions with evidence |
-| `get_blast_radius` | `repo`, `pr` | always an error: not implemented yet |
+| `get_blast_radius` | `repo`, `pr` | changed symbols, their callers and the endpoints/crons they reach, from the repo index (read-only; open the PR once in the web UI first) |
 
 ## Behaviour
 

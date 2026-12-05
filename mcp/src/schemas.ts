@@ -61,6 +61,31 @@ export const ApiConvention = z.object({
   accepted: z.boolean(),
 });
 
+/** `GET /pulls/:id/blast`; `degraded`/`reason` are set only when the index could not answer fully. */
+export const ApiBlastRadius = z.object({
+  changed_symbols: z.array(z.object({ name: z.string(), file: z.string(), kind: z.string() })),
+  downstream: z.array(
+    z.object({
+      symbol: z.string(),
+      callers: z.array(
+        z.object({
+          name: z.string(),
+          file: z.string(),
+          line: z.number().int(),
+          endpoints: z.array(z.string()).optional(),
+          crons: z.array(z.string()).optional(),
+        }),
+      ),
+      endpoints_affected: z.array(z.string()),
+      crons_affected: z.array(z.string()),
+    }),
+  ),
+  summary: z.string(),
+  degraded: z.boolean().optional(),
+  reason: z.string().optional(),
+  indexed_sha: z.string().optional(),
+});
+
 /** Output of `get_findings` and `run_agent_on_pr`. */
 export const RunResult = z.object({
   run_id: z.string(),

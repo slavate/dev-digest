@@ -9,6 +9,7 @@ import {
   connectClient,
   fakeApi,
   ok,
+  PR_ID,
   REPO_ID,
   RUN_ID,
   runDetail,
@@ -162,11 +163,58 @@ describe('repo and pr validation', () => {
 });
 
 describe('get_blast_radius', () => {
-  it('answers honestly that it is not implemented, with no API call', async () => {
+  const pullsRoute = `GET /repos/${REPO_ID}/pulls`;
+  const blastRoute = `GET /pulls/${PR_ID}/blast`;
+  const blast = {
+    changed_symbols: [{ name: 'a', file: 'src/a.ts', kind: 'function' }],
+    downstream: [
+      {
+        symbol: 'a',
+        callers: [{ name: 'useA', file: 'src/x.ts', line: 4 }],
+        endpoints_affected: ['GET /x'],
+        crons_affected: [],
+      },
+    ],
+    summary: '1 symbol changed · 1 caller · 1 endpoint · 0 crons',
+  };
+  const reads = ['GET /repos', `${pullsRoute}?sync=false`, `GET /pulls/${PR_ID}/blast`];
+
+  it('returns the blast radius with repo and pr, and only calls non-writing endpoints', async () => {
+    const { client, calls } = await setup({ [blastRoute]: ok(blast) });
+    const res = await callTool(client, 'get_blast_radius', { repo: 'acme/SHOP', pr: 7 });
+    expect(res.isError).toBeFalsy();
+    expect(JSON.parse(res.text)).toEqual({ repo: 'Acme/Shop', pr: 7, ...blast, next_step: null });
+    expect(calls).toEqual(reads);
+  });
+
+  it('names the reason and the resync step when the result is degraded', async () => {
+    const degraded = { ...blast, degraded: true, reason: 'index_partial' };
+    const { client } = await setup({ [blastRoute]: ok(degraded) });
+    const body = JSON.parse((await callTool(client, 'get_blast_radius', { repo: 'Acme/Shop', pr: 7 })).text);
+    expect(body).toMatchObject({ degraded: true, reason: 'index_partial' });
+    expect(body.next_step).toMatch(/index_partial.*Resync the repo in the DevDigest web UI/);
+  });
+
+  it('asks to open the PR in the web UI when there are no changed symbols, before the degraded hint', async () => {
+    const empty = { changed_symbols: [], downstream: [], summary: '0 symbols changed', degraded: true, reason: 'no_data' };
+    const { client } = await setup({ [blastRoute]: ok(empty) });
+    const body = JSON.parse((await callTool(client, 'get_blast_radius', { repo: 'Acme/Shop', pr: 7 })).text);
+    expect(body.next_step).toMatch(/Open the PR once in the DevDigest web UI/);
+  });
+
+  it('says when changed symbols were cut, next to the degraded hint', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ name: `s${i}`, file: 'src/a.ts', kind: 'function' }));
+    const { client } = await setup({ [blastRoute]: ok({ ...blast, changed_symbols: many, degraded: true, reason: 'no_data' }) });
+    const body = JSON.parse((await callTool(client, 'get_blast_radius', { repo: 'Acme/Shop', pr: 7 })).text);
+    expect(body.changed_symbols).toHaveLength(50);
+    expect(body.next_step).toMatch(/Resync the repo.*Listing 50 of 60 changed symbols/);
+  });
+
+  it('answers a PR that is not in the list like run_agent_on_pr, without writing', async () => {
     const { client, calls } = await setup();
-    const res = await callTool(client, 'get_blast_radius', { repo: 'Acme/Shop', pr: 7 });
+    const res = await callTool(client, 'get_blast_radius', { repo: 'Acme/Shop', pr: 99 });
     expect(res.isError).toBe(true);
-    expect(res.text).toMatch(/not implemented.*Do not retry/);
-    expect(calls).toEqual([]);
+    expect(res.text).toContain('PR #99 not found in Acme/Shop');
+    expect(calls).toEqual(['GET /repos', `${pullsRoute}?sync=false`]);
   });
 });
