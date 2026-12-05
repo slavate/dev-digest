@@ -6,7 +6,10 @@ Project subagents for Claude Code. Each `*.md` file here is one agent: frontmatt
 
 ```
 request ──► researcher (optional: facts from the repo or the web)
-        ──► planner      ──► Development Plan   (parent saves it to <module>/specs/ if needed)
+        ──► spec-creator ──► <module>/specs/*.md (when a spec is needed)
+        ──► implementation-planner ──► Requirements Review (questions, recommendations, execution mode)
+                                   ──► Development Plan
+        ──► parent asks the user the execution mode; single-agent = parent executes the tasks itself
         ──► implementer  ──► code + Implementation Report
         ──► plan-verifier ──► Plan Verification
         ──► test-writer  (when tests are missing)
@@ -22,7 +25,7 @@ The parent session routes between agents. Subagents do not share context: each o
 | Agent | Responsibility | Model | Tools | Extra permissions |
 |---|---|---|---|---|
 | [researcher](researcher.md) | Answers one concrete question with evidence: repo mode (`path:line`) or external mode (primary sources with links). Asks up to 3 clarifying questions when the question is vague. | `sonnet` | `Read, Grep, Glob, Bash, WebSearch, WebFetch` | `disallowedTools: Write, Edit, NotebookEdit`. Bash is read-only by prompt only, not enforced. |
-| [planner](planner.md) | Turns one feature or fix request into a Development Plan. Takes into account modules, `INSIGHTS.md`, architecture rules and the skills the implementer will apply. Never edits. | `opus` | `Read, Grep, Glob` | None. No Bash, no Write, no Agent: read-only by construction. `maxTurns: 30`. |
+| [implementation-planner](implementation-planner.md) | Checks one feature or fix request (questions, recommendations, execution mode) and turns it into a Development Plan. Takes into account modules, `INSIGHTS.md`, architecture rules and the skills the implementer will apply. Reads specs but never writes them (`spec-creator` does). Never edits. | `opus` | `Read, Grep, Glob` | None. No Bash, no Write, no Agent: read-only by construction. `maxTurns: 30`. |
 | [implementer](implementer.md) | Executes an approved plan in `client/` and `server/` / `reviewer-core/`. Loads the project skills, runs the existing checks, and verifies its own diff against the plan. No architecture or security review, no commits. | `sonnet` | `Read, Grep, Glob, Edit, Write, Bash, Skill` | `permissionMode: acceptEdits`, `maxTurns: 60`, plus the `PreToolUse` hook [`../hooks/implementer-guard.mjs`](../hooks/implementer-guard.mjs). |
 | [architecture-reviewer](architecture-reviewer.md) | Read-only check of architectural boundaries on a diff: runs dependency-cruiser for the Onion rules in `server/` and `reviewer-core/` (ground truth), then checks fitness rules the tool cannot express (`ON-*` for the backend, `FE-*` for client import direction). Pass or fail per rule with `path:line` evidence. Not a style, correctness, security or test review. | `sonnet` | `Read, Grep, Glob, Bash` | `disallowedTools: Write, Edit, NotebookEdit, Agent, WebFetch, WebSearch`. Preloads the `onion-architecture` and `frontend-ui-architecture` skills. `PreToolUse` hook [`../hooks/readonly-guard.mjs`](../hooks/readonly-guard.mjs) in `review` mode. `maxTurns: 30`. |
 | [plan-verifier](plan-verifier.md) | Independent check of finished code against every item of a plan or spec plus extra requirements. Builds a traceability matrix with one row per item, each with a verdict (MET, PARTIAL, NOT MET, UNVERIFIED) backed by `path:line` or a test it ran. Runs existing checks and tests (or reuses the stored `checks --full` results for the same diff hash), never edits. Not a code review. | `sonnet` | `Read, Grep, Glob, Bash` | `disallowedTools: Write, Edit, NotebookEdit, Agent, Skill, WebFetch, WebSearch`. `PreToolUse` hook [`../hooks/readonly-guard.mjs`](../hooks/readonly-guard.mjs) in `verify` mode. `maxTurns: 40`. |
@@ -77,8 +80,8 @@ test-writer and doc-writer do not use this hook. test-writer uses the implemente
 | Agent | Input | Output |
 |---|---|---|
 | researcher | One question with a subject and scope | `### Repository research` and/or `### External research`: short answer, confidence, findings with evidence, not found, coverage or sources |
-| planner | A feature or fix request | `# Development Plan`: goal, out of scope, affected modules with INSIGHTS entries, constraints, skills for implementer, tasks T1…Tn (files, change, acceptance check, dependencies), verification, notes for reviewers, open questions |
-| implementer | A Development Plan with tasks, files and acceptance checks (planner output or a `<module>/specs/*.md` file) | Code changes plus `# Implementation Report`: status (DONE, PARTIAL or BLOCKED), per-task results, checks with PASS or FAIL, deviations, not run, changed files, notes for reviewers |
+| implementation-planner | A feature or fix request, optionally with the execution mode | `# Requirements Review` (≤3 questions with defaults, recommendations, execution mode question) when the request is unclear; otherwise `# Development Plan`: goal, out of scope, affected modules with INSIGHTS entries, constraints, skills for implementer, tasks T1…Tn (files, change, acceptance check, dependencies), verification, notes for reviewers, open questions, recommendations, execution mode |
+| implementer | A Development Plan with tasks, files and acceptance checks (implementation-planner output or a `<module>/specs/*.md` file) | Code changes plus `# Implementation Report`: status (DONE, PARTIAL or BLOCKED), per-task results, checks with PASS or FAIL, deviations, not run, changed files, notes for reviewers |
 | architecture-reviewer | A diff scope: local changes against the merge-base (default) or an explicit `base..head` | `# Architecture Review`: verdict (PASS, FAIL or INCOMPLETE) first, scope, dependency-cruiser result, rule checklist (`ON-*`, `FE-*`), findings with `path:line`, pre-existing violations, not checked, outside scope, insight candidates |
 | plan-verifier | One or more plans (`<module>/specs/*.md`, a Development Plan path or text), optional extra requirements and diff range. An implementer report in the input is ignored. | `# Plan Verification`: verdict first, matrix (one row per plan item: requirement, source, method, evidence, verdict), checks run, gaps, unplanned changes, not verified, excluded sections, insight candidates |
 | test-writer | A spec path (Тести and Acceptance sections), a diff, or named files and behaviours | Test files plus `# Test Report`: status (DONE, PARTIAL or BLOCKED), skills loaded, tests with how each was seen failing, commands, not covered, not run, suspected production issues, changed files, insight candidates |
@@ -86,9 +89,9 @@ test-writer and doc-writer do not use this hook. test-writer uses the implemente
 
 Rules of these four agents: none runs `/engineering-insights` (each report ends with "Insight candidates" for the parent). The test-writer, when it finds a production bug, keeps the failing test and reports PARTIAL. It never fixes production code.
 
-### What planner and implementer read from the repo
+### What implementation-planner and implementer read from the repo
 
-| Source | planner | implementer |
+| Source | implementation-planner | implementer |
 |---|---|---|
 | Root `AGENTS.md`: map, gotchas, "Do not touch" | ✓ | |
 | `<module>/AGENTS.md` and the whole `<module>/INSIGHTS.md` | ✓ | ✓ |
@@ -97,9 +100,9 @@ Rules of these four agents: none runs `/engineering-insights` (each report ends 
 | `CHECKS` in the same script (path → typecheck and test commands) | Used as acceptance checks | Runs them |
 | `docs/agent-prompts/README.md`, `TESTING.md` | When the change touches prompts or tests | |
 
-The planner and the implementer share `pr-self-review.mjs` as the single source for skills and checks. That way the plan cannot ask for something the implementation rules or the pre-PR gate would reject. If you change `SKILL_MAP` or `CHECKS`, the implementer's command table in [implementer.md](implementer.md) (Step 3) is the only copy to update.
+The implementation-planner and the implementer share `pr-self-review.mjs` as the single source for skills and checks. That way the plan cannot ask for something the implementation rules or the pre-PR gate would reject. If you change `SKILL_MAP` or `CHECKS`, the implementer's command table in [implementer.md](implementer.md) (Step 3) is the only copy to update.
 
-## Sources for planner and implementer
+## Sources for implementation-planner and implementer
 
 External sources (fetched 2026-12-03):
 
@@ -111,17 +114,17 @@ External sources (fetched 2026-12-03):
 | Rule | Source | Where |
 |---|---|---|
 | Only `name` and `description` are required; `description` drives delegation, so keep it short and give each agent one task | SA | Frontmatter of both agents |
-| `tools` is an allowlist; leave out what the role does not need | SA | planner: no Bash or Write. implementer: no `Agent` |
-| A read-only role should drop Bash, because Bash can still change files | SA | planner |
+| `tools` is an allowlist; leave out what the role does not need | SA | implementation-planner: no Bash or Write. implementer: no `Agent` |
+| A read-only role should drop Bash, because Bash can still change files | SA | implementation-planner |
 | Leaving `Agent` out of `tools` stops the agent from spawning subagents | SA | Both agents |
 | `permissionMode: acceptEdits` auto-accepts edits; the parent's `acceptEdits`, `bypassPermissions` or auto mode overrides it | SA | implementer |
 | `maxTurns` caps the loop, and a capped run returns partial output | SA | Both (the numbers 30 and 60 are our choice) |
 | A frontmatter `PreToolUse` hook that exits with code 2 blocks the call, and stderr is the reason | SA | implementer guard hook |
 | Subagents do not inherit skills; `skills:` preloads them in full, and the `Skill` tool loads them on demand | SA, SK | implementer: `Skill` in `tools`, no `skills:` preload, because the set differs per task |
 | Only the final report returns to the parent, so state the report format in the prompt | SA | `## Output` in both agents |
-| A delegated task needs an objective, an output format, the tools to use and clear boundaries | MA | implementer Step 0 (needs a full plan), planner's per-task Files and Acceptance |
-| Pass large outputs by reference instead of copying them | MA | Plan saved to `<module>/specs/` and handed over as a path |
-| Plan, validate, then execute, with a plan that can be checked | BP | Every planner task carries an exact acceptance command |
+| A delegated task needs an objective, an output format, the tools to use and clear boundaries | MA | implementer Step 0 (needs a full plan), implementation-planner's per-task Files and Acceptance |
+| Pass large outputs by reference instead of copying them | MA | Plan handed over as text or a file path given by the parent |
+| Plan, validate, then execute, with a plan that can be checked | BP | Every implementation-planner task carries an exact acceptance command |
 | Write descriptions in third person, with trigger words, at most 1,024 characters | BP | Both descriptions (about 400 characters) |
 
 Project sources: root `AGENTS.md` (Do not touch, the two `vendor/shared` copies, read INSIGHTS first, specs first), `server/INSIGHTS.md` (missing `node_modules` in a fresh worktree), `.claude/skills/pr-self-review` (`SKILL_MAP`, `CHECKS`), `client/AGENTS.md` and `server/AGENTS.md` (test placement).
@@ -225,6 +228,7 @@ Our own decisions for these four agents, with no external source:
 - D11 (2026-12-03): checks run once per tree state. The implementer ends with `pr-self-review.mjs checks --full`, which stores results with `diff_hash` in the git dir; plan-verifier reuses them when the hash matches and runs them itself otherwise. The implementer guard blocks hand edits of that file, so the evidence stays independent of the implementer's report.
 - D12 (2026-12-03): planner reads a parent-provided context pack first and stops reading by turn 20 of 30. In the Intent Layer run it re-discovered facts the parent already had and hit the cap with no plan (≈134K tokens lost).
 - D13 (2026-12-03): shorter reports: plan-verifier matrix rows carry a ≤12-word excerpt plus the source line instead of the full requirement text; architecture-reviewer keeps one line per rule and full evidence only for findings, and reads changed code by hunk.
+- D14 (2026-12-05): planner renamed to implementation-planner. It no longer writes or proposes specs: `spec-creator` writes them, the planner only reads them. It checks requirements, gives recommendations and asks the execution mode (multi-agent or single-agent). Questions to the user go through the parent session, because only a subagent's final output reaches the parent.
 - D8: plan-verifier runs `*.it.test.ts` only when `docker info` succeeds. Otherwise those rows are UNVERIFIED, and a self-skipped test is never a pass.
 - D9: test-writer may write e2e flow JSON but runs `./scripts/e2e.sh` only when the task message explicitly allows it.
 - D10: no agent lists `Agent`, and none runs `/engineering-insights`. Each report ends with "Insight candidates", and each prompt says so, because root `AGENTS.md` tells every session to run it.
