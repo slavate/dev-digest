@@ -8,6 +8,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## What Works
 
+- 2026-12-04 — Smart Diff demo: dev-DB PR #15 (slavate/dev-digest, merged) is the only imported PR with all five roles incl. `client/pnpm-lock.yaml`; demo PR #19 has no docs file (4 groups); run only "Test Quality Reviewer" from the Run Review dropdown (~15 s, gives findings) — "Run all" includes General Reviewer, which times out after ~30 min — script `~/Movies/devdigest-smart-diff-demo.record.sh` — reuse it; detect run completion by polling `agent_runs.status` in psql, and read the finding file/line/title from `findings` to know what to scroll to.
+
 - 2026-11-21 — Demo videos: `agent-browser --session demo record start <file>.mp4 --cursor` … `record stop` records client-side navigation in one take, but needs `ffmpeg` on PATH (`brew install ffmpeg`); against the dev stack the PR list opens on the "Needs review" filter and a real PR's detail loads slowly (GitHub sync) — click "All" first and `wait --text "Agent runs"` instead of fixed pauses; script kept outside the repo.
 
 ## What Doesn't Work
@@ -18,11 +20,15 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Tool & Library Notes
 
+- 2026-12-04 — On the PR detail page `agent-browser scroll up` doesn't scroll the inner scroll container and `scrollintoview "text=…"` reports ✓ but lands somewhere else; switching tabs keeps the scroll position, so the next group-header click fails with "covered by <h1>" (sticky PR title) — PR detail `?tab=diff` / `?tab=findings` — scroll with `eval` instead: reset `scrollTop` on every scrolled element, and `el.scrollIntoView({block:'center'})` on the element found by its text. Group open/closed state resets on tab switch (Core opens again).
+
 - 2026-11-21 — `find label "<aria-label>" hover` matches a non-form element by its `aria-label` and works for hover-only UI — `specs/08-pr-list-findings.flow.json` — give hover triggers a descriptive `aria-label` and target them this way; the seed has no `agent_runs`, so Timeline run rows can't be e2e-tested without extending `server/src/db/seed.ts`.
 
 - 2026-11-21 — `find text "1 WARNING" click` failed with no reason printed when the text sat in a button inside a row whose combined text also contains it; `find role button click --name "1 WARNING"` worked — `specs/04-pr-findings.flow.json` (severity counter step) — to click a button, use a role locator, not `find text`.
 
 ## Recurring Errors & Fixes
+
+- 2026-12-04 — Supersedes 2026-11-21 (flow 05 still fails): fixed — `specs/05-pr-diff.flow.json` now waits for the PR title before `open the PR row`; `../scripts/e2e.sh` 8/8 on feature/smart-diff — any new flow that clicks a PR row must `wait --text <title>` first (the list fetch tries a GitHub sync first and renders late).
 
 - 2026-11-21 — Supersedes 2026-11-20 open question: the `open the PR row` failure is the race — adding `wait --text "Add rate limiting to public API endpoints"` before the click made flow 04 pass — `specs/04-pr-findings.flow.json` — flow 05 (`specs/05-pr-diff.flow.json`) still lacks that step and still fails; add it there.
 

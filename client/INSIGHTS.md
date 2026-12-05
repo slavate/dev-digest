@@ -8,6 +8,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## What Works
 
+- 2026-12-04 — For a visual check of inline findings in the Files changed tab, use a `slavate/dev-digest` PR (e.g. #4) in the dev DB: the seeded `acme/payments-api` PR #482 has no `patch` in `pr_files`, so every finding lands in the "outside the shown diff" block and line markers never render — `components/diff-viewer/FileCard` `outside` — screenshot via the worktree API/web on :3201/:3200 recipe below.
+
 - 2026-12-01 — A page-level test can render the real `AppShell` + `RepoProvider` (no `vi.mock` of own components): mock only `next/navigation` (`usePathname` → `/repos/r1/…`, `useRouter` → `{ push }`), add the `shell` messages next to the page's, and let the `fetch` stub answer `/repos` with `[Repo]` and everything else with `[]` — `conventions/_components/ConventionsView/ConventionsView.test.tsx` — copy it for other repo-scoped views instead of mocking `@/lib/repo-context`.
 
 - 2026-12-01 — To check what a run actually sent to the model (e.g. a linked skill in the prompt) from a CDP script: open `/repos/:id/pulls/:n?tab=findings` (tabs are `?tab`, not `role=tab`), click `[aria-label="Open run trace & logs"]`, then click the leaf text "Prompt assembly" and "Skills (dynamic)" inside the drawer — they are `div onClick` headers, not buttons, and a page-wide text match on "Skills" hits the sidebar nav instead — `RunTraceDrawer/_components/TraceSection`, `PromptBlock` — scope selectors to `[role=dialog]`; or read `run_traces.trace->'prompt_assembly'->>'skills'` in the DB.
@@ -23,6 +25,11 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Codebase Patterns
 
+- 2026-12-04 — After a review run, `["reviews", prId]` was refetched only by `FindingsTab.onRunDone` (SSE), which is mounted only on the Findings tab, so the Files changed annotations stayed stale; `pulls/[number]/page.tsx` now also refetches reviews + run history on the `usePrActiveRuns` running → idle edge (ref + effect with no deps array on purpose) — `page.tsx` `wasRunning` — hook anything that must refresh after a run on any tab there, not into a tab component.
+- 2026-12-04 — One Show/Hide comments toggle gates both GitHub threads and diff annotations (finding cards under the line and the "outside the shown diff" block) via `!commenting || commenting.showComments`; markers, file dots and group counters are never gated, and the button count includes dismissed findings while dots don't — `components/diff-viewer/CodeLine`, `FileCard`, `DiffTab` `commentCount` — reuse `DiffCommentApi.showComments` for any new inline overlay instead of adding a second visibility prop.
+
+- 2026-12-04 — Smart Diff counts findings client-side: `DiffTab/findings-on-diff.ts` `latestFindings` is a copy of server `modules/pulls/findings-summary.ts` `latestReviewPerAgent` (newest review per `agent_id ?? ''`, no status filter, dismissed excluded from counts), so diff dots match the PR-list badge; the server's `SmartDiff.finding_lines` is not read by the client (only path → role is) — change both rules together, or dots and badge drift.
+
 - 2026-12-01 — Decision: `/agents` with agents shows a "Select an agent" pane instead of redirecting to the first agent, because e2e `03-agents.flow.json` asserts `wait --url /agents` right after load and a client redirect would race it — `app/agents/_components/AgentsListView` — if you add a redirect, update that flow first.
 - 2026-12-01 — The skill editor now lives in `src/components/skill-editor/` (`SkillEditorModal`, `SkillForm`, `skill-draft.ts` `isValidSkill`, `constants.ts`), because it is used by `/skills` and `/repos/[repoId]/conventions` — `SkillEditorModal` `initial?: CreateSkillInput` — to open a prefilled *create* draft pass `initial` (its `source` is sent); passing `skill` switches the modal to update/PUT.
 
@@ -37,6 +44,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-11-20 — `vendor/shared` differs from the server copy in 5 files (adapters, eval-ci, knowledge, productionize, trace) — check with `diff -r server/src/vendor/shared client/src/vendor/shared`.
 
 ## Tool & Library Notes
+
+- 2026-12-04 — `DiffTab` renders the flat `DiffViewer` until the smart-diff query resolves, then swaps to `SmartDiffGroups`, remounting every `FileCard`/`FindingCard` — `DiffTab/DiffTab.tsx` — in RTL tests await the groups first (`findByRole('button', { name: /^Core/ })`) before asserting or clicking, or the test races the remount.
 
 - 2026-12-01 — jest-dom `toHaveValue(expect.stringContaining(…))` fails even when the textarea contains the text, because it compares with lodash `isEqual`, which ignores asymmetric matchers — a textarea body check in `ConventionsView.test.tsx` — use `toHaveDisplayValue(/regex/)` (and `.not.`), which also avoids casting to `HTMLTextAreaElement`.
 
