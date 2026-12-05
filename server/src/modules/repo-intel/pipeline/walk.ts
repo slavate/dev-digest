@@ -10,19 +10,16 @@
  *   - MAX_INDEXED_FILES (5000) — if exceeded, take the FIRST N (by walk order)
  *                    and record `stats.bounded = total - N`. T3 will replace
  *                    "first N" with "top N by hotness" once `file_rank` lands.
- *
- * NOT YET HANDLED:
- *   - `.gitignore` filtering. Would require the `ignore` npm package; the
- *     EXCLUDED_DIRS list covers the heaviest dirs (node_modules, build outputs),
- *     so the practical loss is small. TODO(T3): wire `ignore` once we accept
- *     a new dep, OR honor `git ls-files` so we get .gitignore for free.
+ *   - root `.gitignore` — ignored files and directories are skipped (via the
+ *                    `ignore` package). Nested `.gitignore` files are not read.
  *
  * Pure-ish: takes a root path + does fs ops; returns plain data so the caller
  * (full.ts / incremental.ts) can decide what to do with it.
  */
-import { readdir, stat } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import type { Dirent } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
+import ignore, { type Ignore } from 'ignore';
 import {
   EXCLUDED_DIRS,
   MAX_FILE_SIZE,
@@ -56,7 +53,8 @@ export async function walkClone(root: string): Promise<WalkResult> {
   const out: string[] = [];
   const stats: WalkStats = { totalCandidates: 0, skippedTooLarge: 0, bounded: 0 };
 
-  await walkDir(root, root, out, stats);
+  const ig = await loadGitignore(root);
+  await walkDir(root, root, ig, out, stats);
 
   // Stable order: alphabetical relpath. Keeps "first N when bounded" reproducible
   // across runs (until T3 replaces it with rank-driven selection).
@@ -70,9 +68,21 @@ export async function walkClone(root: string): Promise<WalkResult> {
   return { files: out, stats };
 }
 
+/** Rules from `<root>/.gitignore`; an empty matcher when the file is absent. */
+export async function loadGitignore(root: string): Promise<Ignore> {
+  const ig = ignore();
+  try {
+    ig.add(await readFile(join(root, '.gitignore'), 'utf8'));
+  } catch {
+    // No .gitignore (or unreadable) — nothing extra to skip.
+  }
+  return ig;
+}
+
 async function walkDir(
   root: string,
   dir: string,
+  ig: Ignore,
   out: string[],
   stats: WalkStats,
 ): Promise<void> {
@@ -91,7 +101,8 @@ async function walkDir(
 
     if (entry.isDirectory()) {
       if (EXCLUDED_SET.has(name)) continue;
-      await walkDir(root, join(dir, name), out, stats);
+      if (ig.ignores(`${name}/`)) continue;
+      await walkDir(root, join(dir, name), ig, out, stats);
       continue;
     }
 
@@ -99,6 +110,7 @@ async function walkDir(
 
     const ext = extname(name).toLowerCase();
     if (!SUPPORTED_SET.has(ext)) continue;
+    if (ig.ignores(name)) continue;
 
     stats.totalCandidates += 1;
 
