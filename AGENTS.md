@@ -17,6 +17,7 @@ only container; API and web run on the host). Per-package stack → module AGENT
 | `e2e/` | `@devdigest/e2e` | Deterministic browser flows (agent-browser) | — | npm |
 | `mcp/` | `@devdigest/mcp` | Local stdio MCP server: thin proxy over the REST API | — | npm |
 | `docs/agent-prompts/` | — | Canonical reviewer system prompts | | |
+| `specs/` | — | Specs for features that touch several modules (`specs/README.md`) | | |
 | `scripts/` | — | `dev.sh` (full local stack), `e2e.sh` (hermetic e2e) | | |
 
 Every module has the same layout: `CLAUDE.md` (auto-loads when you work there),
@@ -57,6 +58,7 @@ Per-package build/test commands → module CLAUDE.md.
 - You write, run, or split tests, or touch CI → `TESTING.md`.
 - You change an agent's system prompt → `docs/agent-prompts/README.md`.
 - You work inside a module → its `CLAUDE.md` loads automatically; then its `README.md`.
-- You start a new feature → write the spec in `<module>/specs/` first.
+- You start a new feature → write the spec first, with the `spec-creator` agent: `<module>/specs/` for one module,
+  top-level `specs/` when it touches several.
 - You get a request that touches a module → first, before any other action, read that module's `<module>/INSIGHTS.md` and treat it as high-confidence guidance unless told otherwise.
 - You finish the work → run `/engineering-insights`: record only substantial non-obvious findings not already in the file; if there are none, write nothing. Don't skip this step.

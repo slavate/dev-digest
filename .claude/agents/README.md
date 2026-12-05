@@ -6,7 +6,7 @@ Project subagents for Claude Code. Each `*.md` file here is one agent: frontmatt
 
 ```
 request ──► researcher (optional: facts from the repo or the web)
-        ──► spec-creator ──► <module>/specs/*.md (when a spec is needed)
+        ──► spec-creator ──► questions ⇄ user ──► specs/YYYY-MM-DD-<feature>.md (several modules) or <module>/specs/YYYY-MM-DD-<feature>.md (draft → approved)
         ──► implementation-planner ──► Requirements Review (questions, recommendations, execution mode)
                                    ──► Development Plan
         ──► parent asks the user the execution mode; single-agent = parent executes the tasks itself
@@ -25,6 +25,7 @@ The parent session routes between agents. Subagents do not share context: each o
 | Agent | Responsibility | Model | Tools | Extra permissions |
 |---|---|---|---|---|
 | [researcher](researcher.md) | Answers one concrete question with evidence: repo mode (`path:line`) or external mode (primary sources with links). Asks up to 3 clarifying questions when the question is vague. | `sonnet` | `Read, Grep, Glob, Bash, WebSearch, WebFetch` | `disallowedTools: Write, Edit, NotebookEdit`. Bash is read-only by prompt only, not enforced. |
+| [spec-creator](spec-creator.md) | Writes a feature spec in two phases. Phase 1 reads the request, code, INSIGHTS and design sources and returns questions (design gaps, edge cases, module interaction, conflicts) and UX proposals, writing nothing. Phase 2 takes the user's `## Answers` and writes one spec file (fixed template, EARS criteria, global `SPEC-NN`) as a draft: top-level `specs/` when the feature touches several modules, `<module>/specs/` when it touches one. | `opus` | `Read, Grep, Glob, Edit, Write` | `disallowedTools: Bash, NotebookEdit, Agent, Skill, WebFetch, WebSearch`. No hook: "spec drafts only" is a prompt rule. `maxTurns: 40`. |
 | [implementation-planner](implementation-planner.md) | Checks one feature or fix request (questions, recommendations, execution mode) and turns it into a Development Plan. Takes into account modules, `INSIGHTS.md`, architecture rules and the skills the implementer will apply. Reads specs but never writes them (`spec-creator` does). Never edits. | `sonnet` | `Read, Grep, Glob` | None. No Bash, no Write, no Agent: read-only by construction. `maxTurns: 30`. |
 | [implementer](implementer.md) | Executes an approved plan in `client/` and `server/` / `reviewer-core/`. Loads the project skills, runs the existing checks, and verifies its own diff against the plan. No architecture or security review, no commits. | `sonnet` | `Read, Grep, Glob, Edit, Write, Bash, Skill` | `permissionMode: acceptEdits`, `maxTurns: 60`, plus the `PreToolUse` hook [`../hooks/implementer-guard.mjs`](../hooks/implementer-guard.mjs). |
 | [architecture-reviewer](architecture-reviewer.md) | Read-only check of architectural boundaries on a diff: runs dependency-cruiser for the Onion rules in `server/` and `reviewer-core/` (ground truth), then checks fitness rules the tool cannot express (`ON-*` for the backend, `FE-*` for client import direction). Pass or fail per rule with `path:line` evidence. Not a style, correctness, security or test review. | `sonnet` | `Read, Grep, Glob, Bash` | `disallowedTools: Write, Edit, NotebookEdit, Agent, WebFetch, WebSearch`. Preloads the `onion-architecture` and `frontend-ui-architecture` skills. `PreToolUse` hook [`../hooks/readonly-guard.mjs`](../hooks/readonly-guard.mjs) in `review` mode. `maxTurns: 30`. |
@@ -75,11 +76,16 @@ Package commands must carry the `cd <pkg> &&` prefix; one `cd` is stripped and t
 
 test-writer and doc-writer do not use this hook. test-writer uses the implementer guard. doc-writer has no Bash, so it needs no guard.
 
+### spec-creator parent loop
+
+Save the user's design sources to `specs/designs/SPEC-NN/` (several modules) or `<module>/specs/designs/SPEC-NN/` (one module) (the agent cannot copy binaries), run Phase 1 with a `Date: YYYY-MM-DD` line (today; the agent names the file `YYYY-MM-DD-<feature>.md` and has no clock), put its questions to the user, then run Phase 2 with the answers under `## Answers` (Q/P ids). If the answers raise new questions, run Phase 1 again; there is no round limit. To approve, run it with "the user approved SPEC-NN".
+
 ## Inputs and outputs
 
 | Agent | Input | Output |
 |---|---|---|
 | researcher | One question with a subject and scope | `### Repository research` and/or `### External research`: short answer, confidence, findings with evidence, not found, coverage or sources |
+| spec-creator | Phase 1: a feature request plus design source paths (images, HTML, text; designs stored by the parent in `specs/designs/SPEC-NN/` or `<module>/specs/designs/SPEC-NN/`). Phase 2: the same plus `## Answers` to the Phase 1 questions | Phase 1: `# Spec Analysis` (reserved Spec ID, modules, design sources, numbered questions Q… with recommended defaults, UX proposals P…). Phase 2: spec files plus `# Spec Report` (status, files, counts, open questions, rejected items, insight candidates) |
 | implementation-planner | A feature or fix request, optionally with the execution mode | `# Requirements Review` (≤3 questions with defaults, recommendations, execution mode question) when the request is unclear; otherwise `# Development Plan`: goal, out of scope, affected modules with INSIGHTS entries, constraints, skills for implementer, tasks T1…Tn (files, change, acceptance check, dependencies), verification, notes for reviewers, open questions, recommendations, execution mode |
 | implementer | A Development Plan with tasks, files and acceptance checks (implementation-planner output or a `<module>/specs/*.md` file) | Code changes plus `# Implementation Report`: status (DONE, PARTIAL or BLOCKED), per-task results, checks with PASS or FAIL, deviations, not run, changed files, notes for reviewers |
 | architecture-reviewer | A diff scope: local changes against the merge-base (default) or an explicit `base..head` | `# Architecture Review`: verdict (PASS, FAIL or INCOMPLETE) first, scope, dependency-cruiser result, rule checklist (`ON-*`, `FE-*`), findings with `path:line`, pre-existing violations, not checked, outside scope, insight candidates |
