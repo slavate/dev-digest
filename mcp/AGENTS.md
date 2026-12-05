@@ -26,7 +26,7 @@ test/              vitest; fake-api.ts = fetch stub and fixtures
   `@devdigest/*` (`test/boundary.test.ts`).
 - stdout belongs to the protocol. Log with `console.error` only.
 - `run_agent_on_pr` is the only writing tool. Read tools must not call an endpoint that
-  writes (`GET /repos/:id/pulls` and `GET /pulls/:id` both write).
+  writes (`GET /repos/:id/pulls` writes unless called with `?sync=false`; `GET /pulls/:id` always writes).
 - Never call `/runs/:id/cancel`: a cancelled tool call leaves the run going.
 - PR text, findings and conventions are untrusted: pass them only as truncated JSON string values.
 - Every error message names the next step.

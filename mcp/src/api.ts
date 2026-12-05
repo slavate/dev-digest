@@ -1,6 +1,6 @@
 import * as z from 'zod/v4';
 import { truncate } from './result.js';
-import { ApiRepo, ApiRunDetail } from './schemas.js';
+import { ApiPull, ApiRepo, ApiRunDetail } from './schemas.js';
 
 export const DEFAULT_API_URL = 'http://127.0.0.1:3001';
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -104,6 +104,28 @@ export async function findRepo(api: Api, name: string, signal?: AbortSignal) {
     );
   }
   return repo;
+}
+
+export const prNotFound = (repoName: string, pr: number) =>
+  new ApiError(
+    `PR #${pr} not found in ${repoName}. Check the number (gh pr list); DevDigest syncs PRs only with a GitHub token.`,
+  );
+
+/**
+ * PR number → DevDigest PR id. `sync: false` reads the stored list and writes nothing;
+ * the default syncs the list from GitHub first (a write).
+ */
+export async function findPullId(
+  api: Api,
+  repo: { id: string; full_name: string },
+  pr: number,
+  { sync = true, signal }: { sync?: boolean; signal?: AbortSignal } = {},
+) {
+  const query = sync ? '' : '?sync=false';
+  const pulls = await api.get(`/repos/${encodeURIComponent(repo.id)}/pulls${query}`, z.array(ApiPull), signal);
+  const id = pulls.find((p) => p.number === pr)?.id;
+  if (!id) throw prNotFound(repo.full_name, pr);
+  return id;
 }
 
 export async function getRun(api: Api, runId: string, signal?: AbortSignal) {

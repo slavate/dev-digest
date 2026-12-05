@@ -1,18 +1,43 @@
 {
+  "title": "Blast radius",
   "stat": {
-    "symbols": "symbols",
-    "callers": "callers",
-    "endpoints": "endpoints",
-    "crons": "cron/jobs"
+    "symbols": "{count, plural, one {symbol} other {symbols}}",
+    "callers": "{count, plural, one {caller} other {callers}}",
+    "endpoints": "{count, plural, one {endpoint} other {endpoints}}",
+    "crons": "{count, plural, one {cron} other {crons}}"
   },
   "view": {
-    "tree": "tree",
-    "graph": "graph"
+    "tree": "Tree",
+    "graph": "Graph"
   },
-  "callerCount": "{count} callers",
-  "noDownstream": "{count} changed symbol(s), no downstream callers found.",
+  "callerCount": "{count, plural, one {# caller} other {# callers}}",
+  "noDownstream": "{count, plural, one {# changed symbol} other {# changed symbols}}, no downstream callers found.",
   "graph": {
     "empty": "No downstream callers to graph.",
     "ariaLabel": "Blast radius graph"
+  },
+  "degraded": {
+    "flag_off": "Repo intelligence is turned off, so this map is a quick text search and may be incomplete.",
+    "index_failed": "Indexing this repo failed, so this map is a quick text search and may be incomplete.",
+    "index_partial": "This repo is only partly indexed, so this map may be incomplete.",
+    "repo_too_large": "This repo is too large to index fully, so this map may be incomplete.",
+    "no_data": "No index data for this PR yet, so this map may be incomplete."
+  },
+  "resync": "Resync",
+  "loading": "Loading blast radius",
+  "error": "Could not load the blast radius.",
+  "legend": {
+    "symbol": "changed symbol",
+    "caller": "callers",
+    "endpoint": "endpoints affected",
+    "cron": "crons affected"
+  },
+  "prior": {
+    "title": "Prior PRs touching these files",
+    "empty": "No earlier merged PRs opened in DevDigest touch these files.",
+    "meta": "{author} · merged {date}",
+    "more": "+{count} more",
+    "loading": "Loading earlier PRs…",
+    "error": "Could not load earlier PRs."
   }
 }
