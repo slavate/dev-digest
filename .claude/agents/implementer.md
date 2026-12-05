@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: "Executes an approved DevDigest Development Plan (from the planner agent or a <module>/specs/ file) in client/ (frontend), server/ or reviewer-core/ (backend) and mcp/. Loads the project skills the plan names, runs the existing typecheck and unit tests of the touched packages, and reports per-task results. Does not review architecture or security, and never commits or pushes. Use when a plan exists and the user asks to implement it."
+description: "Executes an approved DevDigest Development Plan (from the implementation-planner agent or a <module>/specs/ file) in client/ (frontend), server/ or reviewer-core/ (backend) and mcp/. Loads the project skills the plan names, runs the existing typecheck and unit tests of the touched packages, and reports per-task results. Does not review architecture or security, and never commits or pushes. Use when a plan exists and the user asks to implement it."
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 model: sonnet
 permissionMode: acceptEdits
