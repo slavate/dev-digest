@@ -6,6 +6,7 @@ Project subagents for Claude Code. Each `*.md` file here is one agent: frontmatt
 
 ```
 request ──► researcher (optional: facts from the repo or the web)
+        ──► spec-creator ──► questions ⇄ user ──► <module>/specs/<feature>.md (draft → approved)
         ──► planner      ──► Development Plan   (parent saves it to <module>/specs/ if needed)
         ──► implementer  ──► code + Implementation Report
         ──► plan-verifier ──► Plan Verification
@@ -22,6 +23,7 @@ The parent session routes between agents. Subagents do not share context: each o
 | Agent | Responsibility | Model | Tools | Extra permissions |
 |---|---|---|---|---|
 | [researcher](researcher.md) | Answers one concrete question with evidence: repo mode (`path:line`) or external mode (primary sources with links). Asks up to 3 clarifying questions when the question is vague. | `sonnet` | `Read, Grep, Glob, Bash, WebSearch, WebFetch` | `disallowedTools: Write, Edit, NotebookEdit`. Bash is read-only by prompt only, not enforced. |
+| [spec-creator](spec-creator.md) | Writes a feature spec in two phases. Phase 1 reads the request, code, INSIGHTS and design sources and returns questions (design gaps, edge cases, module interaction, conflicts) and UX proposals, writing nothing. Phase 2 takes the user's `## Answers` and writes the spec (fixed template, EARS criteria, global `SPEC-NN`) as a draft in each touched `<module>/specs/`. | `opus` | `Read, Grep, Glob, Edit, Write` | `disallowedTools: Bash, NotebookEdit, Agent, Skill, WebFetch, WebSearch`. `PreToolUse` hook [`../hooks/spec-guard.mjs`](../hooks/spec-guard.mjs). `maxTurns: 40`. |
 | [planner](planner.md) | Turns one feature or fix request into a Development Plan. Takes into account modules, `INSIGHTS.md`, architecture rules and the skills the implementer will apply. Never edits. | `opus` | `Read, Grep, Glob` | None. No Bash, no Write, no Agent: read-only by construction. `maxTurns: 30`. |
 | [implementer](implementer.md) | Executes an approved plan in `client/` and `server/` / `reviewer-core/`. Loads the project skills, runs the existing checks, and verifies its own diff against the plan. No architecture or security review, no commits. | `sonnet` | `Read, Grep, Glob, Edit, Write, Bash, Skill` | `permissionMode: acceptEdits`, `maxTurns: 60`, plus the `PreToolUse` hook [`../hooks/implementer-guard.mjs`](../hooks/implementer-guard.mjs). |
 | [architecture-reviewer](architecture-reviewer.md) | Read-only check of architectural boundaries on a diff: runs dependency-cruiser for the Onion rules in `server/` and `reviewer-core/` (ground truth), then checks fitness rules the tool cannot express (`ON-*` for the backend, `FE-*` for client import direction). Pass or fail per rule with `path:line` evidence. Not a style, correctness, security or test review. | `sonnet` | `Read, Grep, Glob, Bash` | `disallowedTools: Write, Edit, NotebookEdit, Agent, WebFetch, WebSearch`. Preloads the `onion-architecture` and `frontend-ui-architecture` skills. `PreToolUse` hook [`../hooks/readonly-guard.mjs`](../hooks/readonly-guard.mjs) in `review` mode. `maxTurns: 30`. |
@@ -70,6 +72,12 @@ Package commands must carry the `cd <pkg> &&` prefix; one `cd` is stripped and t
 
 `shortcut:` the guard is a regex allowlist on the command text, not a shell parser. Upgrade it to a real parser if the allowlist grows. Known limit: the test runners still execute repo code, so a test can write files (for example new snapshots). That is why plan-verifier compares `git status --short` before and after it runs tests. Tests: `node --test .claude/hooks/readonly-guard.test.mjs`.
 
+### spec guard hook
+
+[`../hooks/spec-guard.mjs`](../hooks/spec-guard.mjs) runs on `Read|Edit|Write|Grep` inside spec-creator. It runs the implementer guard first (secrets stay blocked), then for Edit and Write allows only `<server|client|reviewer-core|mcp>/specs/<name>.md` (resolved through symlinks, no `..` escape, not `e2e/specs/`, not `specs/designs/`), only when the existing file has `Status: draft`, and a new file only when its content has `Status: draft`. Older specs without a `Status:` line count as not draft. Tests: `node --test .claude/hooks/spec-guard.test.mjs`.
+
+**Parent loop for spec-creator.** Save the user's design sources to `<module>/specs/designs/SPEC-NN/` (the agent cannot copy binaries), run Phase 1, put its questions to the user, then run Phase 2 with the answers under `## Answers` (Q/P ids). If the answers raise new questions, run Phase 1 again; there is no round limit. To approve, run it with "the user approved SPEC-NN".
+
 test-writer and doc-writer do not use this hook. test-writer uses the implementer guard. doc-writer has no Bash, so it needs no guard.
 
 ## Inputs and outputs
@@ -77,6 +85,7 @@ test-writer and doc-writer do not use this hook. test-writer uses the implemente
 | Agent | Input | Output |
 |---|---|---|
 | researcher | One question with a subject and scope | `### Repository research` and/or `### External research`: short answer, confidence, findings with evidence, not found, coverage or sources |
+| spec-creator | Phase 1: a feature request plus design source paths (images, HTML, text; designs stored by the parent in `<module>/specs/designs/SPEC-NN/`). Phase 2: the same plus `## Answers` to the Phase 1 questions | Phase 1: `# Spec Analysis` (reserved Spec ID, modules, design sources, numbered questions Q… with recommended defaults, UX proposals P…). Phase 2: spec files plus `# Spec Report` (status, files, counts, open questions, rejected items, insight candidates) |
 | planner | A feature or fix request | `# Development Plan`: goal, out of scope, affected modules with INSIGHTS entries, constraints, skills for implementer, tasks T1…Tn (files, change, acceptance check, dependencies), verification, notes for reviewers, open questions |
 | implementer | A Development Plan with tasks, files and acceptance checks (planner output or a `<module>/specs/*.md` file) | Code changes plus `# Implementation Report`: status (DONE, PARTIAL or BLOCKED), per-task results, checks with PASS or FAIL, deviations, not run, changed files, notes for reviewers |
 | architecture-reviewer | A diff scope: local changes against the merge-base (default) or an explicit `base..head` | `# Architecture Review`: verdict (PASS, FAIL or INCOMPLETE) first, scope, dependency-cruiser result, rule checklist (`ON-*`, `FE-*`), findings with `path:line`, pre-existing violations, not checked, outside scope, insight candidates |
