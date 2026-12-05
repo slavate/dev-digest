@@ -104,6 +104,14 @@ export class ReviewRunExecutor {
       await failAll(`Failed to load PR diff: ${(err as Error).message}`);
       return;
     }
+    // Nothing to review: stop before any paid LLM call (intent included).
+    if (diff.files.length === 0) {
+      const msg =
+        'Empty diff: no changed files with a patch. Open the PR in DevDigest (needs a GitHub token) so its files are imported.';
+      runLog.error(msg);
+      await failAll(msg);
+      return;
+    }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
     // Best-effort: never fails the run; the block (if any) goes to every agent.

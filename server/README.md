@@ -69,7 +69,7 @@ flowchart TB
     polling["polling<br/>/repos/:id/poll"]
   end
   subgraph Review["Review & runs"]
-    reviews["reviews<br/>/pulls/:id/review · /pulls/:id/intent(/refresh) · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
+    reviews["reviews<br/>/pulls/:id/review · /pulls/:id/intent(/refresh) · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id · /runs/:id/(events|trace)"]
   end
   subgraph Agents["Agents"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
@@ -130,6 +130,10 @@ What the reviewer actually sends to the model is assembled in
   demo / test / not for production / do not flag" never descope the review — real
   defects are reported at full severity regardless. We deliberately do **not**
   keyword-scan untrusted text (a denylist only catches one phrasing).
+- **An empty diff fails the run.** When the loaded diff has no changed files, every queued
+  run ends `failed` with an `Empty diff: …` error before the intent call or any review LLM
+  call. This includes the seeded PR #482 when there is no clone (its `pr_files` have no
+  `patch`).
 - **PR intent** (`modules/reviews/intent.ts`) is derived once per run, after the
   diff loads, by the cheap `review_intent` feature model from the title, body,
   same-repo issues, linked plan/spec docs, branch, commits and changed paths. Confidence is

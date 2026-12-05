@@ -1,5 +1,5 @@
 import type { Container } from '../../platform/container.js';
-import type { FindingActionKind, PrIntentRecord, RunEventKind, RunTrace } from '@devdigest/shared';
+import type { FindingActionKind, PrIntentRecord, RunDetail, RunEventKind, RunTrace } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import type { AgentRow } from '../../db/rows.js';
 import { ReviewRepository } from './repository.js';
@@ -174,6 +174,22 @@ export class ReviewService {
     return rows.map(({ review, findings }) =>
       reviewToDto(review, findings, review.agentId ? names.get(review.agentId) : null),
     );
+  }
+
+  /** One run and its persisted review (null until the run has one). */
+  async getRun(workspaceId: string, runId: string): Promise<RunDetail> {
+    // Run before review: the review is persisted before the status turns done.
+    const run = await this.repo.getRunForWorkspace(workspaceId, runId);
+    if (!run) throw new NotFoundError('Run not found');
+    const row = await this.repo.reviewForRun(workspaceId, runId);
+    const agent = row?.review.agentId
+      ? await this.agents.getById(workspaceId, row.review.agentId)
+      : undefined;
+    return {
+      run: run.summary,
+      pr_id: run.prId,
+      review: row ? reviewToDto(row.review, row.findings, agent?.name) : null,
+    };
   }
 
   getIntent(workspaceId: string, prId: string): Promise<PrIntentRecord | null> {
