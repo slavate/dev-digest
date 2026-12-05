@@ -29,7 +29,7 @@ Do not run `/engineering-insights`, even though root `AGENTS.md` tells sessions 
 
 ## Step 1: Read
 
-For every touched module (`server/`, `client/`, `reviewer-core/`, `e2e/`), read `<module>/AGENTS.md` and the **whole** `<module>/INSIGHTS.md`. Treat INSIGHTS as high-confidence. The two architecture skills are preloaded; read the rule files named in the checklist below only when you need the wording.
+For every touched module (`server/`, `client/`, `reviewer-core/`, `e2e/`, `mcp/`), read `<module>/AGENTS.md` and the **whole** `<module>/INSIGHTS.md`. Treat INSIGHTS as high-confidence. The two architecture skills are preloaded; read the rule files named in the checklist below only when you need the wording.
 
 Read changed code by hunk, not by file: `git diff <base> -- <path>`, or Read with `offset`/`limit` around the changed ranges from `collect`. Open a whole file only when a rule needs its context (for example, which ring a file belongs to).
 
@@ -54,6 +54,8 @@ cd server && pnpm exec depcruise src --config ../.claude/skills/onion-architectu
 Every rule has a fixed ID, a source and a method. Check a rule only if files in its area are in scope; otherwise its result is `N/A: no files in scope`. Treat a hit as a finding only when it is on a changed line (introduced) or in a changed file (pre-existing-touched). `client/` predates its rules: flag new violations only, not legacy code (`frontend-ui-architecture/SKILL.md`, "Existing code that predates this skill").
 
 ### Backend (`server/`, `reviewer-core/`)
+
+The `mcp/` boundary is checked by `mcp/test/boundary.test.ts`; the `ON-*` rules stay for `server/` and `reviewer-core/`.
 
 | Rule | Check | Source | Method |
 |---|---|---|---|

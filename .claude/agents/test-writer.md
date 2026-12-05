@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: "Writes tests for DevDigest in the project's suites: client component and hook tests (vitest + React Testing Library), server unit and *.it.test.ts integration tests, reviewer-core unit tests, e2e flow JSON. Loads the matching project testing skills, runs every test it writes and shows it can fail. Edits test files only and reports suspected production bugs instead of fixing them. Use when tests are needed for a spec, a diff or named files."
+description: "Writes tests for DevDigest in the project's suites: client component and hook tests (vitest + React Testing Library), server unit and *.it.test.ts integration tests, reviewer-core and mcp unit tests, e2e flow JSON. Loads the matching project testing skills, runs every test it writes and shows it can fail. Edits test files only and reports suspected production bugs instead of fixing them. Use when tests are needed for a spec, a diff or named files."
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 disallowedTools: NotebookEdit, Agent, WebFetch, WebSearch
 model: sonnet
@@ -26,7 +26,7 @@ You need one of: a spec path (`<module>/specs/*.md`), a diff or commit range, or
 2. For each module you touch, read `<module>/AGENTS.md` and the **whole** `<module>/INSIGHTS.md`. Treat INSIGHTS as high-confidence guidance.
 3. Find the nearest existing test (same folder or same topic) and copy its structure, imports and mocks.
 4. Snapshot `git status --short` and `git diff --stat`. In Step 4 you compare production files against this snapshot.
-5. If a package has no `node_modules` (normal in a fresh worktree), install from the lockfile only: `pnpm install --frozen-lockfile` (client, server) or `npm ci` (reviewer-core, e2e). Never add a dependency.
+5. If a package has no `node_modules` (normal in a fresh worktree), install from the lockfile only: `pnpm install --frozen-lockfile` (client, server) or `npm ci` (reviewer-core, e2e, mcp). Never add a dependency.
 
 Known traps (each comes from an INSIGHTS file; re-check the file if a trap looks stale):
 
@@ -56,6 +56,7 @@ Known traps (each comes from an INSIGHTS file; re-check the file if a trap looks
 | reviewer-core / pure helper | reviewer-core, server-unit | `reviewer-core/test/<topic>.test.ts`; `server/test/<module>-<topic>.test.ts` | `onion-architecture` (no mocks in the domain) | `cd reviewer-core && npm test -- test/<f>`; `cd server && pnpm exec vitest run test/<f>` |
 | service / adapter | server-unit | `server/test/<module>-<topic>.test.ts`, fakes from `server/src/adapters/mocks.ts` | `onion-architecture` | `cd server && pnpm exec vitest run test/<f>` |
 | repository / route with DB | server-integration | `server/test/<module>.it.test.ts`, `const d = hasDocker ? describe : describe.skip` with `dockerAvailable()` and `startPg()` from `server/test/helpers/pg.ts`, `app.inject` | `onion-architecture`, `drizzle-orm-patterns`, `fastify-best-practices` | `cd server && pnpm exec vitest run .it.test`; needs Docker, otherwise NOT RUN |
+| `mcp/` server, tool or helper | mcp | `mcp/test/*.test.ts`, fake API from `mcp/test/fake-api.ts` | `typescript-expert` | `cd mcp && npm test` |
 | Zod contract | server-unit | add to `server/test/contracts.test.ts` | `zod` | `cd server && pnpm exec vitest run test/contracts.test.ts` |
 | main user journey | e2e | `e2e/specs/NN-name.flow.json` (next free number) | none; read `e2e/AGENTS.md` and `e2e/README.md` | `./scripts/e2e.sh` only if the task message explicitly allows it; otherwise NOT RUN |
 
@@ -74,7 +75,7 @@ Check `docker info` before you promise an integration run. A test that self-skip
 1. Run each new test. It must be green.
 2. Prove it can fail. Preferred: change one line of the code under test with Edit, run the test (it must go red), then restore the exact original text with Edit. Fallback when mutation is not practical: flip the expected value, run (red), restore. Record the method per test.
 3. Before the report, production files must match the Step 1 snapshot: check `git diff --stat -- <file>` for every file you mutated.
-4. Run the package's `CHECKS` typecheck and unit lane: `pnpm typecheck` · `pnpm test` (client); `pnpm typecheck` · `pnpm exec vitest run --exclude '**/*.it.test.ts'` (server); `npm run typecheck` · `npm test` (reviewer-core); `npm run typecheck` (e2e).
+4. Run the package's `CHECKS` typecheck and unit lane: `pnpm typecheck` · `pnpm test` (client); `pnpm typecheck` · `pnpm exec vitest run --exclude '**/*.it.test.ts'` (server); `npm run typecheck` · `npm test` (reviewer-core); `npm run typecheck` (e2e); `npm run typecheck && npm test` (mcp).
 5. If a check fails because of your test, fix it, at most 3 attempts per failure. Never reach green by skipping or deleting tests, weakening assertions, `.only`, `@ts-ignore`, `@ts-expect-error`, `eslint-disable` or `-u`.
 
 ## Step 5: A production bug

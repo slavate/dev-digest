@@ -15,6 +15,7 @@ only container; API and web run on the host). Per-package stack → module AGENT
 | `client/` | `@devdigest/web` | Next.js 15 studio | 3000 | pnpm |
 | `reviewer-core/` | `@devdigest/reviewer-core` | Pure review engine: diff → prompt → LLM → grounded findings | — | npm |
 | `e2e/` | `@devdigest/e2e` | Deterministic browser flows (agent-browser) | — | npm |
+| `mcp/` | `@devdigest/mcp` | Local stdio MCP server: thin proxy over the REST API | — | npm |
 | `docs/agent-prompts/` | — | Canonical reviewer system prompts | | |
 | `scripts/` | — | `dev.sh` (full local stack), `e2e.sh` (hermetic e2e) | | |
 
@@ -34,7 +35,7 @@ server → Postgres; server → GitHub / git clone → repo-intel index → repo
 Per-package build/test commands → module CLAUDE.md.
 
 ## Cross-package gotchas
-- **No workspace.** Install inside each package. server/client use pnpm, reviewer-core/e2e
+- **No workspace.** Install inside each package. server/client use pnpm, reviewer-core/e2e/mcp
   use npm (each has its own lockfile). Don't add a root `package.json`.
 - **Code is shared via tsconfig path aliases**, not published packages. server imports
   `../reviewer-core/src` as TypeScript source.

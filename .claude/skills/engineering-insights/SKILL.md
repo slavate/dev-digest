@@ -1,11 +1,11 @@
 ---
 name: engineering-insights
-description: Reads and maintains per-module engineering insights (INSIGHTS.md in server/, client/, reviewer-core/, e2e/). Use at the start of every task, right after the user's request and before any other action, to read the INSIGHTS.md of the module the task touches; and at the end of the work to record substantial non-obvious findings (dead ends, library quirks, decisions with reasons, recurring errors) that are not already in that file. Also use when the user says /engineering-insights, "wrap up", "what did we learn" or "запиши інсайт".
+description: Reads and maintains per-module engineering insights (INSIGHTS.md in server/, client/, reviewer-core/, e2e/, mcp/). Use at the start of every task, right after the user's request and before any other action, to read the INSIGHTS.md of the module the task touches; and at the end of the work to record substantial non-obvious findings (dead ends, library quirks, decisions with reasons, recurring errors) that are not already in that file. Also use when the user says /engineering-insights, "wrap up", "what did we learn" or "запиши інсайт".
 ---
 
 # Engineering insights
 
-Each module has its own `<module>/INSIGHTS.md`: `server/` (repo-intel lives here), `client/`, `reviewer-core/`, `e2e/`. If no module fits, say so; do not create a file.
+Each module has its own `<module>/INSIGHTS.md`: `server/` (repo-intel lives here), `client/`, `reviewer-core/`, `e2e/`, `mcp/`. If no module fits, say so; do not create a file.
 
 ## 1. Before you start (mandatory)
 After the user's request and before any other action, work out which module(s) it touches and Read the **whole** `<module>/INSIGHTS.md`. Treat it as high-confidence guidance unless the user says otherwise. If the module only becomes clear later, read it before the first edit there.

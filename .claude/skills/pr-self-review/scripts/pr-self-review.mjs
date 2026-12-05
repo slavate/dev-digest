@@ -34,7 +34,7 @@ const SKILL_MAP = {
   zod: { paths: [/\/vendor\/shared\/contracts\//], content: /from\s+['"]zod['"]/ },
   'typescript-expert': { paths: [/\.tsx?$/], tests: true },
   security: {
-    paths: [/^(server|reviewer-core)\/.*\.ts$/],
+    paths: [/^(server|reviewer-core|mcp)\/.*\.ts$/],
     content: /dangerouslySetInnerHTML|process\.env|localStorage|\bfetch\(|\beval\(|child_process/,
   },
 };
@@ -48,6 +48,8 @@ const CHECKS = [
   { name: 'reviewer-core: typecheck', when: /^(reviewer-core\/|server\/src\/vendor\/shared\/)/, cwd: 'reviewer-core', cmd: 'npm run typecheck' },
   { name: 'reviewer-core: test', when: /^(reviewer-core\/|server\/src\/vendor\/shared\/)/, cwd: 'reviewer-core', cmd: 'npm test' },
   { name: 'e2e: typecheck', when: /^e2e\//, cwd: 'e2e', cmd: 'npm run typecheck' },
+  { name: 'mcp: typecheck', when: /^mcp\//, cwd: 'mcp', cmd: 'npm run typecheck' },
+  { name: 'mcp: test', when: /^mcp\//, cwd: 'mcp', cmd: 'npm test' },
 ];
 
 // `checks --full` adds these: slower or environment-dependent, so they stay out of CI's set above.

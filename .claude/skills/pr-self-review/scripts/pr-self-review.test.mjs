@@ -85,6 +85,15 @@ test('collect maps changed files to skills and reports unmapped skills', () => {
   assert.deepEqual(out.unmapped_skills, ['brand-new-skill']);
 });
 
+test('mcp/ changes get their own checks and the security review', () => {
+  assert.deepEqual(selectChecks(['mcp/src/a.ts'], false, {}).map((c) => c.name), ['mcp: typecheck', 'mcp: test']);
+  const r = repo();
+  r.put('.claude/skills/security/SKILL.md', '# security\n');
+  r.put('mcp/src/a.ts', 'export const a = 1;\n');
+  const out = JSON.parse(r.run(['collect']).stdout);
+  assert.deepEqual(out.plan.find((p) => p.skill === 'security')?.files.map((f) => f.path), ['mcp/src/a.ts']);
+});
+
 test('critical on a changed line blocks gh pr create; other commands pass', () => {
   const r = repo();
   r.put('lib/a.ts', 'export const a = 1;\nexport const b = eval(x);\n');
