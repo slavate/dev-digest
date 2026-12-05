@@ -6,7 +6,7 @@ Project subagents for Claude Code. Each `*.md` file here is one agent: frontmatt
 
 ```
 request ──► researcher (optional: facts from the repo or the web)
-        ──► spec-creator ──► questions ⇄ user ──► specs/<feature>.md (several modules) or <module>/specs/<feature>.md (draft → approved)
+        ──► spec-creator ──► questions ⇄ user ──► specs/YYYY-MM-DD-<feature>.md (several modules) or <module>/specs/YYYY-MM-DD-<feature>.md (draft → approved)
         ──► planner      ──► Development Plan   (parent saves it to <module>/specs/ if needed)
         ──► implementer  ──► code + Implementation Report
         ──► plan-verifier ──► Plan Verification
@@ -76,7 +76,7 @@ test-writer and doc-writer do not use this hook. test-writer uses the implemente
 
 ### spec-creator parent loop
 
-Save the user's design sources to `specs/designs/SPEC-NN/` (several modules) or `<module>/specs/designs/SPEC-NN/` (one module) (the agent cannot copy binaries), run Phase 1, put its questions to the user, then run Phase 2 with the answers under `## Answers` (Q/P ids). If the answers raise new questions, run Phase 1 again; there is no round limit. To approve, run it with "the user approved SPEC-NN".
+Save the user's design sources to `specs/designs/SPEC-NN/` (several modules) or `<module>/specs/designs/SPEC-NN/` (one module) (the agent cannot copy binaries), run Phase 1 with a `Date: YYYY-MM-DD` line (today; the agent names the file `YYYY-MM-DD-<feature>.md` and has no clock), put its questions to the user, then run Phase 2 with the answers under `## Answers` (Q/P ids). If the answers raise new questions, run Phase 1 again; there is no round limit. To approve, run it with "the user approved SPEC-NN".
 
 ## Inputs and outputs
 

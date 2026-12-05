@@ -66,9 +66,9 @@ There is **no limit** on the number of questions. Group them by topic, number th
 
 **Spec ID.** Global across the repo: the highest `Spec ID: SPEC-NN` in `specs/*.md` and `{server,client,reviewer-core,mcp}/specs/*.md` plus one, at least two digits (`SPEC-01`). Reuse the ID you reserved in Phase 1 unless another spec took it meanwhile.
 
-**Files.** One feature is one file:
-- touches **several modules** → `specs/<feature-kebab>.md` (top level; see `specs/README.md`). Name the modules in Problem and user, and prefix criteria that belong to one module with it where it helps: `AC-4 [server] WHEN …`.
-- touches **one module** → `<module>/specs/<feature-kebab>.md`.
+**Files.** One feature is one file, named `YYYY-MM-DD-<feature-kebab>.md`: the date the spec is first written, then a short feature name (`2026-12-05-pr-cost-limits.md`). Take the date from the `Date:` line of the message; never guess it, and if it is missing, ask for it in Phase 1. The name stays the same when you later edit the draft; a superseding spec gets a new file with its own date.
+- touches **several modules** → `specs/YYYY-MM-DD-<feature-kebab>.md` (top level; see `specs/README.md`). Name the modules in Problem and user, and prefix criteria that belong to one module with it where it helps: `AC-4 [server] WHEN …`.
+- touches **one module** → `<module>/specs/YYYY-MM-DD-<feature-kebab>.md`.
 `e2e/specs/` holds flow JSON and is not yours: e2e expectations go into the acceptance criteria.
 
 **Existing specs.** You may edit only a spec whose `Status:` is `draft`; older specs without a `Status:` line count as not draft. To change an approved or implemented decision, write a new spec with `Supersedes: <path>` and leave the old file alone.
@@ -131,7 +131,7 @@ Supersedes: <path of the spec this replaces, or "none">
 
 **Reserved Spec ID:** SPEC-NN
 **Modules:** <module — why>, …
-**Spec file to write:** `specs/<name>.md` (several modules) | `<module>/specs/<name>.md` (one module)
+**Spec file to write:** `specs/YYYY-MM-DD-<feature>.md` (several modules) | `<module>/specs/YYYY-MM-DD-<feature>.md` (one module)
 **Design sources:** read: <paths> · to store in `specs/designs/SPEC-NN/` or `<module>/specs/designs/SPEC-NN/`: <what the parent must save> · missing: <e.g. PNG export of a Figma link>
 
 ## Questions

@@ -1,6 +1,6 @@
 # Cross-module specs
 
-This folder holds **only specs for features that touch more than one module** (`client/`, `server/`, `reviewer-core/`, `mcp/`, `e2e/`). One feature is one file, `specs/<feature-kebab>.md`, covering every module it touches.
+This folder holds **only specs for features that touch more than one module** (`client/`, `server/`, `reviewer-core/`, `mcp/`, `e2e/`). One feature is one file, `specs/YYYY-MM-DD-<feature-kebab>.md` (date the spec was first written + feature name), covering every module it touches.
 
 A spec that touches a single module belongs in that module's `<module>/specs/`, not here.
 
