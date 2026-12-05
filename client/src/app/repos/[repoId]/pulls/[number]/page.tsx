@@ -57,6 +57,17 @@ export default function PRDetailPage() {
     if (prId) qc.invalidateQueries({ queryKey: ["pr-runs", prId] });
   };
 
+  // A run can finish while another tab is open (FindingsTab's onRunDone isn't mounted):
+  // refresh history + reviews on the running → idle edge so the diff annotations update.
+  const wasRunning = React.useRef(false);
+  React.useEffect(() => {
+    if (wasRunning.current && !reviewRunning) {
+      invalidateRunHistory();
+      refetchReviews();
+    }
+    wasRunning.current = reviewRunning;
+  }); // every render: guarded by the ref, so it acts only on the edge
+
   const tab = search.get("tab") ?? "overview";
   const traceRunId = search.get("trace");
   const setParam = (key: string, val: string | null) => {
@@ -167,6 +178,8 @@ export default function PRDetailPage() {
             filesCount={pr.files_count}
             files={pr.files}
             canComment={pr.status === "open"}
+            repoFullName={repoFullName}
+            headSha={pr.head_sha}
           />
         )}
       </div>

@@ -13,8 +13,10 @@ import {
   keysForLine,
   partitionThreads,
   type CommentThread,
+  cs,
   type DiffCommentApi,
 } from "../comments";
+import type { FileAnnotations, LineAnnotation } from "../annotations";
 import { s, chevronFor } from "../styles";
 import { CodeLine } from "../CodeLine";
 import { OutdatedComments } from "../OutdatedComments";
@@ -30,7 +32,25 @@ function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): Commen
   return out;
 }
 
-export function FileCard({ file, commenting }: { file: PrFile; commenting?: DiffCommentApi }) {
+/** The annotation attached to a parsed line, if any (RIGHT=new, LEFT=old). */
+function annotationForLine(ln: Line, annotations?: FileAnnotations): LineAnnotation | undefined {
+  if (!annotations) return undefined;
+  for (const key of keysForLine(ln)) {
+    const a = annotations.lines.get(key);
+    if (a) return a;
+  }
+  return undefined;
+}
+
+export function FileCard({
+  file,
+  commenting,
+  annotations,
+}: {
+  file: PrFile;
+  commenting?: DiffCommentApi;
+  annotations?: FileAnnotations;
+}) {
   const t = useTranslations("shell");
   const [open, setOpen] = React.useState(
     (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
@@ -40,13 +60,18 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
   // Group this file's comments into threads, then split into ones we can anchor
   // to a rendered line vs. "outdated" (GitHub dropped the line / it's not here).
   const comments = commenting?.comments;
+  const renderedKeys = React.useMemo(() => {
+    const keys = new Set<string>();
+    for (const ln of lines) for (const k of keysForLine(ln)) keys.add(k);
+    return keys;
+  }, [lines]);
   const { matched, outdated } = React.useMemo(() => {
     if (!comments) return { matched: new Map<string, CommentThread[]>(), outdated: [] };
     const fileThreads = buildThreads(comments.filter((c) => c.path === file.path));
-    const renderedKeys = new Set<string>();
-    for (const ln of lines) for (const k of keysForLine(ln)) renderedKeys.add(k);
     return partitionThreads(fileThreads, renderedKeys);
-  }, [comments, file.path, lines]);
+  }, [comments, file.path, renderedKeys]);
+  // Annotations whose line isn't in this patch (or the patch is missing): shown under the file.
+  const outside = annotations ? [...annotations.lines].filter(([key]) => !renderedKeys.has(key)) : [];
 
   const commentCount = commenting
     ? commenting.comments.filter((c) => c.path === file.path).length
@@ -60,6 +85,14 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
         <span className="mono" style={s.filePath}>
           {file.path}
         </span>
+        {annotations?.dot && (
+          <span
+            role="img"
+            aria-label={annotations.dotLabel}
+            title={annotations.dotLabel}
+            style={{ ...s.fileDot, background: annotations.dot }}
+          />
+        )}
         <span className="mono tnum" style={s.fileStat}>
           <span style={s.addText}>+{file.additions}</span>{" "}
           <span style={s.delText}>−{file.deletions}</span>
@@ -85,8 +118,17 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
                 path={file.path}
                 threads={threadsForLine(ln, matched)}
                 commenting={commenting}
+                annotation={annotationForLine(ln, annotations)}
               />
             ))
+          )}
+          {outside.length > 0 && (!commenting || commenting.showComments) && (
+            <div style={cs.outdatedWrap}>
+              {annotations?.outsideTitle && <span style={cs.outdatedTitle}>{annotations.outsideTitle}</span>}
+              {outside.map(([key, a]) => (
+                <React.Fragment key={key}>{a.content}</React.Fragment>
+              ))}
+            </div>
           )}
           {commenting && commenting.showComments && <OutdatedComments threads={outdated} />}
         </div>
