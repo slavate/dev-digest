@@ -15,6 +15,7 @@ import {
   Settings,
   Repo,
   PrDetail,
+  RunDetail,
 } from '@devdigest/shared';
 
 /**
@@ -214,5 +215,44 @@ describe('platform DTOs', () => {
         commits: [],
       }),
     ).not.toThrow();
+  });
+});
+
+describe('review API DTOs', () => {
+  it('RunDetail accepts a null or full review and requires pr_id', () => {
+    const run = {
+      run_id: 'run1',
+      agent_id: 'a1',
+      agent_name: 'General',
+      provider: 'openai',
+      model: 'gpt-4.1',
+      status: 'done',
+      error: null,
+      duration_ms: 10,
+      tokens_in: 1,
+      tokens_out: 1,
+      cost_usd: null,
+      findings_count: 0,
+      grounding: null,
+      ran_at: null,
+      score: null,
+      blockers: null,
+    };
+    const review = {
+      id: 'rv1',
+      pr_id: 'p1',
+      agent_id: 'a1',
+      run_id: 'run1',
+      kind: 'review',
+      verdict: 'approve',
+      summary: 'ok',
+      score: 90,
+      model: 'gpt-4.1',
+      created_at: '2026-12-04T00:00:00.000Z',
+      findings: [],
+    };
+    expect(RunDetail.parse({ run, pr_id: 'p1', review: null }).review).toBeNull();
+    expect(RunDetail.parse({ run, pr_id: 'p1', review }).review?.id).toBe('rv1');
+    expect(RunDetail.safeParse({ run, review: null }).success).toBe(false);
   });
 });

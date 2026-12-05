@@ -4,7 +4,7 @@ import { waitForPrRuns } from './helpers/runs.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
-import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
+import { MockLLMProvider, MockEmbedder, MockGitClient, MockGitHubClient } from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
 import type { Review } from '@devdigest/shared';
@@ -63,7 +63,11 @@ const REVIEW_FIXTURE: Review = {
 };
 
 let repoSeq = 0;
-async function setupRepoAndPr(db: PgFixture['handle']['db'], workspaceId: string) {
+async function setupRepoAndPr(
+  db: PgFixture['handle']['db'],
+  workspaceId: string,
+  opts: { prFiles?: boolean } = {},
+) {
   const name = `payments-api-${repoSeq++}`;
   const [repo] = await db
     .insert(t.repos)
@@ -88,13 +92,15 @@ async function setupRepoAndPr(db: PgFixture['handle']['db'], workspaceId: string
     })
     .returning();
   // persist the patch so the reviewer can reconstruct a diff (MockGit also returns one)
-  await db.insert(t.prFiles).values({
-    prId: pr!.id,
-    path: 'src/config.ts',
-    additions: 1,
-    deletions: 0,
-    patch: '@@ -10,3 +10,4 @@\n   port: 3000,\n+  stripeKey: "sk_live_xxx",\n   redisUrl: x,',
-  });
+  if (opts.prFiles !== false) {
+    await db.insert(t.prFiles).values({
+      prId: pr!.id,
+      path: 'src/config.ts',
+      additions: 1,
+      deletions: 0,
+      patch: '@@ -10,3 +10,4 @@\n   port: 3000,\n+  stripeKey: "sk_live_xxx",\n   redisUrl: x,',
+    });
+  }
   return { repo: repo!, pr: pr! };
 }
 
@@ -398,6 +404,159 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     // The replay buffer should contain our log lines as SSE `data:` frames.
     expect(sse.payload).toContain('Starting review');
     expect(sse.payload).toContain('Citation grounding');
+    await app.close();
+  });
+
+  const getRun = async (app: Awaited<ReturnType<typeof buildApp>>, id: string) => {
+    const res = await app.inject({ method: 'GET', url: `/runs/${id}` });
+    return { status: res.statusCode, body: res.json() };
+  };
+
+  it('GET /runs/:id returns a done run with its pr_id and review', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'RunDetailAgent', provider: 'openai', model: 'gpt-4.1', system_prompt: 's' },
+      })
+    ).json();
+    const started = (
+      await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } })
+    ).json();
+    const runId = started.runs[0].run_id;
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+
+    const { status, body } = await getRun(app, runId);
+    expect(status).toBe(200);
+    expect(body.pr_id).toBe(pr.id);
+    expect(body.run).toMatchObject({ run_id: runId, status: 'done', agent_name: 'RunDetailAgent' });
+    expect(body.review.run_id).toBe(runId);
+    expect(body.review.agent_name).toBe('RunDetailAgent');
+    expect(body.review.verdict).toBe('request_changes');
+    expect(body.review.findings).toHaveLength(1);
+    await app.close();
+  });
+
+  it('GET /runs/:id: a running run has no review; an unknown stored verdict reads as null', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const [run] = await pg.handle.db
+      .insert(t.agentRuns)
+      .values({ workspaceId, prId: pr.id, status: 'running' })
+      .returning();
+    const running = await getRun(app, run!.id);
+    expect(running.status).toBe(200);
+    expect(running.body.run.status).toBe('running');
+    expect(running.body.review).toBeNull();
+
+    await pg.handle.db
+      .insert(t.reviews)
+      .values({ workspaceId, prId: pr.id, runId: run!.id, kind: 'review', verdict: 'bogus' });
+    const odd = await getRun(app, run!.id);
+    expect(odd.status).toBe(200);
+    expect(odd.body.review.verdict).toBeNull();
+    const list = await app.inject({ method: 'GET', url: `/pulls/${pr.id}/reviews` });
+    expect(list.json()[0].verdict).toBeNull();
+    await app.close();
+  });
+
+  it('GET /runs/:id: unknown or foreign-workspace run → 404, non-uuid → 422', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const unknown = await getRun(app, crypto.randomUUID());
+    expect(unknown.status).toBe(404);
+    expect(unknown.body.error).toMatchObject({ code: 'not_found', message: 'Run not found' });
+
+    const [other] = await pg.handle.db.insert(t.workspaces).values({ name: 'other' }).returning();
+    const { pr } = await setupRepoAndPr(pg.handle.db, other!.id);
+    const [run] = await pg.handle.db
+      .insert(t.agentRuns)
+      .values({ workspaceId: other!.id, prId: pr.id, status: 'done' })
+      .returning();
+    const foreign = await getRun(app, run!.id);
+    expect(foreign.status).toBe(404);
+    expect(foreign.body.error).toMatchObject({ code: 'not_found', message: 'Run not found' });
+
+    expect((await getRun(app, 'not-a-uuid')).status).toBe(422);
+    await app.close();
+  });
+
+  it('GET /runs/:id never returns a review row of another workspace', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const [run] = await pg.handle.db
+      .insert(t.agentRuns)
+      .values({ workspaceId, prId: pr.id, status: 'done' })
+      .returning();
+    const [other] = await pg.handle.db.insert(t.workspaces).values({ name: 'other-review' }).returning();
+    // reviews.run_id has no FK, so only the workspace filter keeps this row out.
+    await pg.handle.db
+      .insert(t.reviews)
+      .values({ workspaceId: other!.id, prId: pr.id, runId: run!.id, kind: 'review', summary: 'foreign' });
+
+    const res = await getRun(app, run!.id);
+    expect(res.status).toBe(200);
+    expect(res.body.review).toBeNull();
+    await app.close();
+  });
+
+  it('empty diff: the run fails before any LLM call', async () => {
+    const openai = new MockLLMProvider('openai', { structured: REVIEW_FIXTURE });
+    const openrouter = new MockLLMProvider('openai', { structured: INTENT });
+    const app = await buildApp({
+      config: config(),
+      db: pg.handle.db,
+      overrides: {
+        embedder: new MockEmbedder(),
+        git: new MockGitClient({ diff: '' }),
+        llm: { openai, openrouter },
+      },
+    });
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId, { prFiles: false });
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'EmptyDiffAgent', provider: 'openai', model: 'gpt-4.1', system_prompt: 's' },
+      })
+    ).json();
+    await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+    const [run] = await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+
+    expect(run!.status).toBe('failed');
+    expect(run!.error).toContain('Empty diff');
+    expect([...openai.calls, ...openrouter.calls]).toEqual([]);
+    await app.close();
+  });
+
+  it('empty diff: run-all fails every queued run when no PR file has a patch', async () => {
+    // Every provider and GitHub are mocked: a broken guard must not reach a real service.
+    const llm = {
+      openai: new MockLLMProvider('openai', { structured: REVIEW_FIXTURE }),
+      anthropic: new MockLLMProvider('anthropic', { structured: REVIEW_FIXTURE }),
+      openrouter: new MockLLMProvider('openai', { structured: INTENT }),
+    };
+    const app = await buildApp({
+      config: config(),
+      db: pg.handle.db,
+      overrides: { embedder: new MockEmbedder(), git: new MockGitClient({ diff: '' }), github: new MockGitHubClient(), llm },
+    });
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId, { prFiles: false });
+    // A binary file: listed in the PR, but without a patch.
+    await pg.handle.db.insert(t.prFiles).values({ prId: pr.id, path: 'logo.png', additions: 0, deletions: 0 });
+
+    const started = (
+      await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { all: true } })
+    ).json();
+    expect(started.runs.length).toBeGreaterThan(1);
+    const runs = await waitForPrRuns(pg.handle.db, pr.id, { expected: started.runs.length });
+
+    // The MCP server picks its next step by this prefix (mcp/src/result.ts).
+    expect(runs.map((r) => [r.status, r.error?.startsWith('Empty diff')])).toEqual(
+      started.runs.map(() => ['failed', true]),
+    );
+    expect(Object.values(llm).flatMap((p) => p.calls)).toEqual([]);
     await app.close();
   });
 

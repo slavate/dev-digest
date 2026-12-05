@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "devdigest": {
+      "command": "mcp/node_modules/.bin/tsx",
+      "args": ["mcp/src/index.ts"]
+    }
+  }
+}

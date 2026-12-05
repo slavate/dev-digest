@@ -14,7 +14,11 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## What Doesn't Work
 
+- 2026-12-04 — A "returns 404" test for a new route passes before the route exists, because Fastify answers 404 for unknown paths — `test/reviews.it.test.ts` `GET /runs/:id` — assert `error.code` (`not_found`) and the message, so the test can fail first.
+
 ## Codebase Patterns
+
+- 2026-12-04 — The `Empty diff` prefix of the run error is a cross-package contract: the MCP server picks its next-step text with `error.startsWith('Empty diff')`, and `mcp/` tests keep their own copy of the string, so only the server it-test notices a rename — `modules/reviews/run-executor.ts` `executeRuns`, `mcp/src/result.ts` `nextStep`, `test/reviews.it.test.ts` — keep the prefix; when a second such case appears, add a machine error code to `RunSummary` instead.
 
 - 2026-11-21 — PR-list Findings column counts each agent's LATEST review (re-runs supersede), dismissed excluded; the score ring still uses the PR's single latest review — `modules/pulls/findings-summary.ts` `latestReviewPerAgent`/`summarizeFindings`, wired in `modules/pulls/routes.ts` — the per-run counters on the PR page deliberately count everything in that run (incl. dismissed); don't "align" the two.
 
@@ -25,6 +29,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-11-20 — `PromptCache` in `platform/model-router.ts` defaults to `now = () => 0`, so entries never expire — pass a real clock if you ever wire it.
 
 ## Tool & Library Notes
+- 2026-12-04 — MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) needs `zod ^4.2` and does not support this repo's Zod 3 (may typecheck, then fail at `tools/list`); v1 (`@modelcontextprotocol/sdk`) accepts `^3.25` but stops at protocol 2025-11-25 — `server/package.json`, https://ts.sdk.modelcontextprotocol.io/v2/migration/upgrade-to-v2.md — from docs, not installed: don't pass `@devdigest/shared` schemas into a v2 server.
+
 - 2026-12-03 — the onion-architecture install step was never done here: no `server/.dependency-cruiser.cjs`, no known-violations baseline, no `arch:check` script, so `pnpm arch:check` / `--ignore-known` from the skill fail; depcruise's exit code equals the violation count (18 on main), so non-zero is the normal state — `.claude/skills/onion-architecture/rules/enforcement.md` — run `pnpm exec depcruise src --config ../.claude/skills/onion-architecture/assets/dependency-cruiser.cjs --output-type err-long` from `server/` and judge only violations inside changed hunks.
 
 - 2026-12-01 — In a fresh git worktree `pnpm typecheck` in `server/` fails with `TS2307 Cannot find module 'openai' / 'zod'` and `TS2322 'unknown' is not assignable to 'T'` in `reviewer-core/src/llm/*` and `adapters/llm/*` — not your change: `reviewer-core/` (npm) has no `node_modules` in the worktree — run `npm ci` in `reviewer-core/` (and `pnpm install` in `server/`; `pnpm add`/`install` end with `ERR_PNPM_IGNORED_BUILDS` but still write the manifest + lockfile and the tools run) before trusting typecheck; `pnpm exec drizzle-kit generate` then works offline.
@@ -39,6 +45,12 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Recurring Errors & Fixes
 
+- 2026-12-04 — On a fresh clone with pnpm 12.21, `pnpm install` in `server/` and `client/` exits 1 with `ERR_PNPM_IGNORED_BUILDS`, so `./scripts/dev.sh` (`set -e`) stops at its install step — `scripts/dev.sh` `install_if_needed` — run `pnpm install --config.strict-dep-builds=false` in both first (then `db:migrate`, `db:seed` and the API work; the script skips packages that already have `node_modules`).
+
+- 2026-12-04 — One `.it.test` file can fail once with testcontainers `No host port found for host IP` when the whole integration lane runs in parallel; a re-run passed 44/44 — `test/conventions.it.test.ts`, `test/helpers/pg.ts` — re-run before treating it as a regression.
+
+- 2026-12-04 — To test an empty diff, `MockGitClient({ diff: '' })` is not enough: `loadDiff` falls back to `pr_files`, so the PR also needs no `pr_files` with a `patch`; the seeded PR's `pr_files` have no `patch` at all, so without a clone its diff is already empty — `adapters/mocks.ts` `MockGitClient.diff`, `modules/reviews/diff-loader.ts` `diffFromPrFiles`, `db/seed.ts` — adding an empty-diff guard makes reviews of the seeded PR fail without a clone.
+
 - 2026-12-04 — `pnpm exec vitest run .it.test` can fail one random suite with testcontainers "No host port found for host IP" in `startPg` (seen in `repo-intel-symbol-clamp.it.test.ts`, untouched by the change) while the rest pass — `test/helpers/pg.ts` `startPg` — it is a Docker port-binding race, not your diff: rerun the lane (or `pr-self-review.mjs checks --full`) before debugging.
 
 - 2026-12-03 — Every review run now makes an intent call with the `review_intent` feature model (default `openrouter`), but `appWith()` in `test/reviews.it.test.ts` mocks only `openai`/`anthropic`, so with a real OpenRouter key on the machine the it-test hits the real provider (8.7 s vs 0.6 s; "run cost" flaked on its 10 s `waitForPrRuns`) — `modules/reviews/intent.ts` `deriveForRun` — add an `openrouter` `MockLLMProvider` override to every it-test app that runs reviews.
@@ -50,6 +62,12 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 ## Session Notes
 
 ## Open Questions
+
+- 2026-12-04 — Supersedes 2026-12-04 (PR listed but never opened may be reviewed on an empty diff): resolved on the server side — `executeRuns` now fails every queued run with "Empty diff…" before the intent and review LLM calls — `modules/reviews/run-executor.ts`, `test/reviews.it.test.ts` — non-UI callers should still load `GET /pulls/:id` first so the files exist.
+
+- 2026-12-04 — A PR that was listed or polled but never opened has no `pr_files` (written only by `GET /pulls/:id`), so when `git diff base...head` fails on the depth-1 clone a review may run on an empty diff — `modules/reviews/diff-loader.ts` `loadDiff`, `modules/pulls/routes.ts` — open, found by reading, not reproduced: any non-UI caller of `POST /pulls/:id/review` should load the PR detail first or the server should reject an empty diff.
+
+- 2026-12-04 — `cancelRun` sets the in-memory cancel flag, awaits one DB update, then `runBus.complete()` deletes the flag, and `completeAgentRun` updates without a status guard, so a cancelled run can probably end up `done` and still spend money — `modules/reviews/service.ts` `cancelRun`, `platform/sse.ts` `complete`, `repository/run.repo.ts` `completeAgentRun` — open, found by reading, not reproduced: write a failing test before relying on cancel.
 
 - 2026-12-01 — Supersedes 2026-12-01 (re-scan duplicates accepted rule): resolved — `groundCandidates` takes `keptRules` and `ConventionsService.extract` passes the accepted rows' rules; covered by `test/conventions.it.test.ts` "re-scan does not duplicate…".
 

@@ -2,6 +2,7 @@
  * Pure helpers for the review service (side-effect free; operate purely on
  * their arguments — no DB / network / `this`).
  */
+import { Verdict } from '@devdigest/shared';
 import type { Finding } from '@devdigest/shared';
 import type { FindingRow, PullRow, ReviewRow } from './repository.js';
 
@@ -22,7 +23,7 @@ export interface ReviewDto {
   run_id: string | null;
   agent_name?: string | null;
   kind: 'summary' | 'review';
-  verdict: string | null;
+  verdict: Verdict | null;
   summary: string | null;
   score: number | null;
   model: string | null;
@@ -64,7 +65,8 @@ export function reviewToDto(
     run_id: review.runId,
     agent_name: agentName ?? null,
     kind: review.kind as 'summary' | 'review',
-    verdict: review.verdict,
+    // The column is free text: an unknown stored value reads as null.
+    verdict: Verdict.nullable().safeParse(review.verdict).data ?? null,
     summary: review.summary,
     score: review.score,
     model: review.model,
