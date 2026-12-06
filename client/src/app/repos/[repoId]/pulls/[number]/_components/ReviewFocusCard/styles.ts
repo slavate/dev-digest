@@ -1,0 +1,45 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  card: {
+    border: "1px solid var(--border)",
+    borderRadius: 8,
+    background: "var(--bg-elevated)",
+    padding: 18,
+    display: "flex",
+    flexDirection: "column",
+    gap: 12,
+  } satisfies CSSProperties,
+  head: { display: "flex", alignItems: "center", gap: 10 } satisfies CSSProperties,
+  list: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 } satisfies CSSProperties,
+  item: { display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 } satisfies CSSProperties,
+  num: {
+    flexShrink: 0,
+    width: 20,
+    fontSize: 12,
+    fontWeight: 700,
+    color: "var(--text-muted)",
+    textAlign: "right",
+    marginTop: 1,
+  } satisfies CSSProperties,
+  btn: {
+    flex: 1,
+    minWidth: 0,
+    padding: 0,
+    border: "none",
+    background: "transparent",
+    textAlign: "left",
+    cursor: "pointer",
+    fontSize: 13,
+    lineHeight: 1.45,
+    color: "var(--text-secondary)",
+    overflowWrap: "anywhere",
+  } satisfies CSSProperties,
+  loc: {
+    fontFamily: "var(--font-mono, monospace)",
+    fontSize: 12,
+    color: "var(--accent-text)",
+    textDecoration: "underline",
+  } satisfies CSSProperties,
+  empty: { fontSize: 13, color: "var(--text-muted)" } satisfies CSSProperties,
+} as const;

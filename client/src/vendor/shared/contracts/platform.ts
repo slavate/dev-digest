@@ -38,8 +38,9 @@ export interface FeatureModelDef {
   id: FeatureModelId;
   label: string;
   description: string;
-  defaultProvider: Provider;
-  defaultModel: string;
+  /** Absent = no built-in default; the workspace must choose a model (risk_brief). */
+  defaultProvider?: Provider;
+  defaultModel?: string;
 }
 export const FEATURE_MODELS: FeatureModelDef[] = [
   {
@@ -60,8 +61,6 @@ export const FEATURE_MODELS: FeatureModelDef[] = [
     id: 'risk_brief',
     label: 'Risk Brief',
     description: 'Assesses merge risks for a pull request.',
-    defaultProvider: 'openai',
-    defaultModel: 'gpt-4.1',
   },
   {
     id: 'conformance',

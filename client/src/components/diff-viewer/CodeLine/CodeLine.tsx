@@ -16,12 +16,17 @@ export function CodeLine({
   threads,
   commenting,
   annotation,
+  focusRef,
+  highlight,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
   annotation?: LineAnnotation;
+  /** Set on the line the diff was opened at (scroll target). */
+  focusRef?: React.Ref<HTMLDivElement>;
+  highlight?: boolean;
 }) {
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
@@ -40,7 +45,8 @@ export function CodeLine({
 
   return (
     <div
-      style={cs.rowWrap}
+      ref={focusRef}
+      style={highlight ? { ...cs.rowWrap, ...s.focusLine } : cs.rowWrap}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >

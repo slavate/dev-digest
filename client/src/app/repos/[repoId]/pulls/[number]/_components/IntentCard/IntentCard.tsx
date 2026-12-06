@@ -28,7 +28,7 @@ function ScopeColumn({ title, items, mark }: { title: string; items: string[]; m
 }
 
 /** PR intent (the "why"), derived server-side before each review. */
-export function IntentCard({ prId }: { prId: string }) {
+export function IntentCard({ prId, risks }: { prId: string; /** The brief's Risk areas; replace the intent's own chips when given. */ risks?: React.ReactNode }) {
   const t = useTranslations("prReview");
   const { data, isLoading, isError, refetch } = useQuery(intentQueryOptions(prId));
   const refresh = useRefreshIntent(prId);
@@ -88,7 +88,17 @@ export function IntentCard({ prId }: { prId: string }) {
         </div>
       )}
 
-      {!unclear && data.risk_areas.length > 0 && (
+      {!unclear && risks != null && (
+        <>
+          <div style={s.divider} />
+          <div>
+            <div style={s.colTitle}>{t("intent.riskAreas")}</div>
+            {risks}
+          </div>
+        </>
+      )}
+
+      {!unclear && risks == null && data.risk_areas.length > 0 && (
         <>
           <div style={s.divider} />
           <div>
@@ -103,7 +113,6 @@ export function IntentCard({ prId }: { prId: string }) {
           </div>
         </>
       )}
-
 
       <div style={s.footer}>
         <Button kind="secondary" size="sm" icon="RefreshCw" loading={refresh.isPending} disabled={refresh.isPending} onClick={derive}>

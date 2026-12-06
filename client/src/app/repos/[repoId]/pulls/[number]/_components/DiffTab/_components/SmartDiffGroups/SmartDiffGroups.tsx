@@ -6,7 +6,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
 import type { SmartDiffRole } from "@devdigest/shared";
-import { DiffViewer, type DiffAnnotations, type DiffCommentApi } from "@/components/diff-viewer";
+import { DiffViewer, type DiffAnnotations, type DiffCommentApi, type DiffFocus } from "@/components/diff-viewer";
 import {
   COLLAPSED_BY_DEFAULT,
   ROLE_COLOR,
@@ -24,11 +24,14 @@ export function SmartDiffGroups({
   flagged,
   commenting,
   annotations,
+  focus,
 }: {
   groups: FileGroup[];
   flagged: FlaggedByRole;
   commenting?: DiffCommentApi;
   annotations?: DiffAnnotations;
+  /** The group holding this file opens even if collapsed by default. */
+  focus?: DiffFocus;
 }) {
   const t = useTranslations("prReview.smartDiff");
   // Only the roles the user toggled are stored; everything else follows the default.
@@ -37,7 +40,8 @@ export function SmartDiffGroups({
   return (
     <div style={s.list}>
       {groups.map((g) => {
-        const open = toggled[g.role] ?? !COLLAPSED_BY_DEFAULT[g.role];
+        const holdsFocus = !!focus && g.files.some((f) => f.path === focus.file);
+        const open = toggled[g.role] ?? (holdsFocus || !COLLAPSED_BY_DEFAULT[g.role]);
         const flag = flagged[g.role];
         return (
           <section key={g.role} style={s.group}>
@@ -58,7 +62,7 @@ export function SmartDiffGroups({
               )}
               <span style={s.count}>{t("filesCount", { count: g.files.length })}</span>
             </button>
-            {open && <DiffViewer files={g.files} commenting={commenting} annotations={annotations} />}
+            {open && <DiffViewer files={g.files} commenting={commenting} annotations={annotations} {...(focus ? { focus } : {})} />}
           </section>
         );
       })}

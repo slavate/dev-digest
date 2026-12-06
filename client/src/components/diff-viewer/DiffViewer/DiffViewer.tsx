@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import type { PrFile } from "@/lib/types";
 import { type DiffCommentApi } from "../comments";
 import type { DiffAnnotations } from "../annotations";
+import type { DiffFocus } from "../focus";
 import { s } from "../styles";
 import { FileCard } from "../FileCard";
 
@@ -16,10 +17,12 @@ export function DiffViewer({
   files,
   commenting,
   annotations,
+  focus,
 }: {
   files: PrFile[];
   commenting?: DiffCommentApi;
   annotations?: DiffAnnotations;
+  focus?: DiffFocus;
 }) {
   const t = useTranslations("shell");
   if (!files || files.length === 0) {
@@ -28,7 +31,13 @@ export function DiffViewer({
   return (
     <div style={s.list}>
       {files.map((f) => (
-        <FileCard key={f.path} file={f} commenting={commenting} annotations={annotations?.get(f.path)} />
+        <FileCard
+          key={f.path}
+          file={f}
+          commenting={commenting}
+          annotations={annotations?.get(f.path)}
+          {...(focus?.file === f.path ? { focus } : {})}
+        />
       ))}
     </div>
   );
