@@ -17,7 +17,8 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [zod](zod/SKILL.md) | Full-stack | Zod schema validation, parsing, error handling, type inference |
 | [typescript-expert](typescript-expert/SKILL.md) | Full-stack | Type-level programming, performance, tooling, migrations |
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
-| [pr-self-review](pr-self-review/SKILL.md) | Workflow | Pre-PR gate: CI checks + scope-matched skills on the local diff; blocks `gh pr create/merge` on CRITICAL. Manual only: run `/pr-self-review` yourself |
+| [pr-self-review](pr-self-review/SKILL.md) | Workflow | Pre-PR review: CI checks + scope-matched skills on the local diff, PASS/FAIL verdict (the `gh pr` blocking hook is currently off). Manual only: run `/pr-self-review` yourself |
+| [run-plan](run-plan/SKILL.md) | Workflow | Spec-driven implementation from a saved Development Plan: implementer → architecture-review fix loop → `checks --full` → plan-verifier fix loop. Manual only: `/run-plan SPEC-NN` |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
 
 ## What Are Skills?

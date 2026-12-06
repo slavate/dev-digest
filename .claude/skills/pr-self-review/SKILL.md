@@ -1,7 +1,7 @@
 ---
 name: pr-self-review
 disable-model-invocation: true
-description: Reviews all local changes (commits vs main, staged, unstaged, untracked) before a pull request is opened. Runs the project's typecheck/tests for the touched packages, then applies every project skill whose scope matches the changed files (UI skills on client files, backend skills on server files) and records a PASS/FAIL verdict. Any confirmed CRITICAL finding on a changed line, or a failing check, fails the review, and a hook then blocks `gh pr create` and `gh pr merge`. Use before opening a PR, when a hook says the self-review is missing or stale, or when the user says /pr-self-review, "self review", "перевір зміни перед PR".
+description: Reviews all local changes (commits vs main, staged, unstaged, untracked) before a pull request is opened. Runs the project's typecheck/tests for the touched packages, then applies every project skill whose scope matches the changed files (UI skills on client files, backend skills on server files) and records a PASS/FAIL verdict. Any confirmed CRITICAL finding on a changed line, or a failing check, fails the review. Use before opening a PR, or when the user says /pr-self-review, "self review", "перевір зміни перед PR".
 ---
 
 # PR self-review
@@ -52,6 +52,6 @@ Your job is the review itself. Leave diff collection, line mapping, verdict and 
 
 ## Enforcement
 
-`.claude/settings.json` registers `prsr hook` as a PreToolUse hook on Bash. For `gh pr create`, `gh pr new` and `gh pr merge` it requires a clean working tree and a PASS verdict whose `diff_hash` matches the current changes. Any edit made after the review makes the verdict stale. It fails closed: if it can't verify, it blocks. It only matches `gh` in command position, so a heredoc or `$(...)` line that starts with that command can trip it. In that case, put the text in a file. This guards PRs that Claude opens or merges. Merges made in the GitHub UI are only blocked if the repo has branch protection with a required check.
+None at the moment: the PreToolUse hook that blocked `gh pr create|new|merge` was removed from `.claude/settings.json` (commit `0eec79d`, 2026-12-05), so a FAIL verdict blocks nothing on its own. The `check` and `hook` commands are still in the script. To turn the gate back on, register `node "$CLAUDE_PROJECT_DIR/.claude/skills/pr-self-review/scripts/pr-self-review.mjs" hook` as a PreToolUse hook on Bash. When registered, for `gh pr create`, `gh pr new` and `gh pr merge` it requires a clean working tree and a PASS verdict whose `diff_hash` matches the current changes. Any edit made after the review makes the verdict stale. It fails closed: if it can't verify, it blocks. It only matches `gh` in command position, so a heredoc or `$(...)` line that starts with that command can trip it. In that case, put the text in a file. This guards PRs that Claude opens or merges. Merges made in the GitHub UI are only blocked if the repo has branch protection with a required check.
 
 Self-test: `node --test .claude/skills/pr-self-review/scripts/pr-self-review.test.mjs`.

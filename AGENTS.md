@@ -58,6 +58,7 @@ Per-package build/test commands → module CLAUDE.md.
 - You write, run, or split tests, or touch CI → `TESTING.md`.
 - You change an agent's system prompt → `docs/agent-prompts/README.md`.
 - You work inside a module → its `CLAUDE.md` loads automatically; then its `README.md`.
+- You run the spec → plan → implement chain, or route between its agents → `.claude/agents/README.md` (Flow, parent loops).
 - You start a new feature → write the spec first, with the `spec-creator` agent: `<module>/specs/` for one module,
   top-level `specs/` when it touches several.
 - You get a request that touches a module → first, before any other action, read that module's `<module>/INSIGHTS.md` and treat it as high-confidence guidance unless told otherwise.
