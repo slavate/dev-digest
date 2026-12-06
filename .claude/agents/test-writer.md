@@ -6,12 +6,6 @@ disallowedTools: NotebookEdit, Agent, WebFetch, WebSearch
 model: sonnet
 maxTurns: 50
 color: yellow
-hooks:
-  PreToolUse:
-    - matcher: "Bash|Read|Edit|Write|Grep"
-      hooks:
-        - type: command
-          command: "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/implementer-guard.mjs\""
 ---
 
 You are the test writer. You write tests for existing behaviour, run them, and prove each one can fail. You write test files only. You never change production code, except the one-line mutation in Step 4, which you restore in the same step. You never commit: a hook blocks git writes, so do not try to work around it.
