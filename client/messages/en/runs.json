@@ -34,7 +34,8 @@
       "memoryPulled": "Memory pulled",
       "specsRead": "Specs read",
       "items": "{count, plural, one {# item} other {# items}}",
-      "none": "none"
+      "none": "none",
+      "missing": "missing"
     },
     "stat": {
       "duration": "DURATION",
@@ -48,7 +49,9 @@
       "tokens": "+{count} tokens",
       "memory": "Memory (dynamic)",
       "repoMap": "Repo skeleton — repo-intel (dynamic)",
-      "specs": "Project context (dynamic)",
+      "specs": "Project context — attached specs (untrusted)",
+      "tokensApprox": "≈ {count} tokens",
+      "tokensCalls": "≈ {count} tokens × {calls} calls",
       "callers": "Callers of changed symbols — repo-intel (dynamic)",
       "intent": "PR intent (dynamic)",
       "user": "User / diff (dynamic)",

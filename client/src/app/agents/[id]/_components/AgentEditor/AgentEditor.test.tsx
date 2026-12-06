@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Agent } from "@devdigest/shared";
 import messages from "../../../../../../messages/en/agents.json";
 import { ToastProvider } from "../../../../../lib/toast";
@@ -16,6 +17,14 @@ vi.mock("../../../../../lib/hooks/skills", () => ({
   useAgentSkills: () => ({ data: [], isError: false }),
   useSetAgentSkills: () => ({ mutate: vi.fn() }),
 }));
+
+// The Context tab reads the router (framework boundary); its data hooks run on a real query client.
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/agents/ag1",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+import context from "../../../../../../messages/en/context.json";
 
 import { AgentEditor } from "./AgentEditor";
 
@@ -72,5 +81,27 @@ describe("A2 Agent Editor (smoke)", () => {
 
     rerender(withProviders(editor("config")));
     expect(screen.getByDisplayValue("Unsaved prompt.")).toBeVisible();
+  });
+
+  it("AC-15: the Context tab sits right after Skills", () => {
+    renderWithIntl(<AgentEditor agent={AGENT} tab="config" onTab={() => {}} />);
+    const order = ["Config", "Skills", "Context", "Evals"].map((name) => screen.getByText(name));
+    order.slice(1).forEach((el, i) => {
+      expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+
+  it("AC-15: the Context tab renders project context, not a coming-soon placeholder", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" messages={{ agents: messages, context }}>
+          <ToastProvider>
+            <AgentEditor agent={AGENT} tab="context" onTab={() => {}} />
+          </ToastProvider>
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("No repository selected")).toBeInTheDocument();
+    expect(screen.queryByText("Context is coming soon")).not.toBeInTheDocument();
   });
 });

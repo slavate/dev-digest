@@ -202,6 +202,20 @@ export class ReviewRunExecutor {
         .filter((l) => l.enabled && l.skill.enabled)
         .map((l) => `### ${l.skill.name}\n${l.skill.body}`);
 
+      // Project context: repo docs attached to this agent (and its enabled skills),
+      // read from the clone at run time. A failure here never breaks the run.
+      const { sha: contextSha, docs: contextDocs } = await this.container.contextService
+        .resolveForRun(workspaceId, agent, repo)
+        .catch((err: Error) => {
+          runLog.info(`project context: could not resolve docs — ${err.message}`);
+          return { sha: '', docs: [] };
+        });
+      for (const d of contextDocs) {
+        if (d.status === 'missing') runLog.info(`project context: ${d.path} missing — skipped`);
+        else if (d.status === 'truncated') runLog.info(`project context: ${d.path} truncated at the per-doc cap`);
+      }
+      const injectedDocs = contextDocs.filter((d) => d.status !== 'missing');
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -220,6 +234,9 @@ export class ReviewRunExecutor {
         // T3 — repo skeleton, same omit-when-empty contract.
         ...(repoMap ? { repoMap } : {}),
         ...(skillBlocks.length > 0 ? { skills: skillBlocks } : {}),
+        ...(injectedDocs.length > 0
+          ? { specs: injectedDocs.map(({ path, text }) => ({ path, text })) }
+          : {}),
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
@@ -235,6 +252,15 @@ export class ReviewRunExecutor {
       const { tokensIn, tokensOut, costUsd, grounding } = outcome;
       const skillsTokens = this.container.tokenizer.count(outcome.assembly.skills ?? '');
       runLog.info(`skills: ${skillBlocks.length} attached, ${skillsTokens} tokens`);
+      const projectContextTokens = this.container.tokenizer.count(outcome.assembly.specs ?? '');
+      // map-reduce re-sends the block on every per-file call.
+      const contextCalls = outcome.mode === 'map-reduce' ? outcome.chunks.length : 1;
+      if (injectedDocs.length > 0) {
+        runLog.info(`project context: ${injectedDocs.length} docs, ${projectContextTokens} tokens`);
+        if (contextCalls > 1) {
+          runLog.info(`project context: ≈ ${projectContextTokens} tokens × ${contextCalls} calls`);
+        }
+      }
       // Full precision so the run can be reconciled against the OpenRouter dashboard.
       runLog.result(
         costUsd == null
@@ -300,6 +326,7 @@ export class ReviewRunExecutor {
           findings: findingRows.length,
           grounding,
           skills_tokens: skillsTokens,
+          project_context_tokens: projectContextTokens,
         },
         prompt_assembly: outcome.assembly,
         tool_calls: outcome.chunks.map((c) => ({
@@ -310,7 +337,17 @@ export class ReviewRunExecutor {
         })),
         raw_output: outcome.raw,
         memory_pulled: [],
-        specs_read: [],
+        specs_read: injectedDocs.map((d) => d.path),
+        ...(contextDocs.length > 0
+          ? {
+              project_context: {
+                sha: contextSha,
+                tokens: projectContextTokens,
+                calls: contextCalls,
+                docs: contextDocs.map(({ path, tokens, status }) => ({ path, tokens, status })),
+              },
+            }
+          : {}),
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),

@@ -1,24 +1,71 @@
 {
   "title": "Project Context",
-  "chunks": "{count} chunks",
-  "reindex": "Re-index",
-  "indexing": "Indexing…",
-  "resync": "Resync",
-  "resyncing": "Resyncing…",
-  "indexStatus": "Index status: {status}",
-  "loadError": "Couldn’t load specs",
-  "kb": "{kb}kb",
-  "empty": {
-    "title": "No spec files yet",
-    "body": "Drop your PRDs, tech specs, and acceptance criteria under .devdigest/specs/. Every agent and the PR brief read them as grounding context."
+  "category": {
+    "insights": "insights",
+    "specs": "specs",
+    "docs": "docs",
+    "other": "other"
   },
-  "mode": {
-    "preview": "preview",
-    "edit": "edit"
+  "page": {
+    "crumb": "Project Context",
+    "sectionLabel": "Project context",
+    "filterLabel": "Filter documents…",
+    "refresh": "Refresh",
+    "resync": "Resync",
+    "resyncHint": "Fetch the latest default branch into the local clone",
+    "footer": "{count, plural, one {# file} other {# files}} · clone synced {when}",
+    "footerNever": "{count, plural, one {# file} other {# files}} · clone synced —",
+    "usedBy": "{count, plural, one {Used by # agent} other {Used by # agents}}",
+    "tokens": "{count} tokens",
+    "loadError": "Couldn’t load documents",
+    "docLoadError": "Couldn’t load this document",
+    "noMatches": "No documents match “{q}”.",
+    "selectDoc": "Select a document to preview it.",
+    "emptyTitle": "No Markdown documents",
+    "emptyBody": "This repository has no tracked .md files.",
+    "noCloneTitle": "No local clone yet",
+    "noCloneBody": "Documents are read from the local clone, which is created when the repository is imported.",
+    "notFoundTitle": "Document not found",
+    "notFoundBody": "“{path}” is not a tracked Markdown file in this clone."
   },
-  "editor": {
-    "loadError": "Couldn’t load spec",
-    "save": "Save",
-    "saving": "Saving…"
+  "tab": {
+    "agentTitle": "Project context",
+    "agentCount": "{attached} of {total} attached",
+    "agentHint": "Order matters — earlier docs appear earlier in the assembled ## Project context block. Toggle to attach.",
+    "skillTitle": "Project context to use",
+    "skillCount": "{count} attached",
+    "skillHint": "Any agent using this skill inherits these documents.",
+    "filter": "Filter documents…",
+    "preview": "Preview",
+    "previewLabel": "Preview {path}",
+    "reorderHandle": "Reorder {path}",
+    "moved": "{path} moved to position {position} of {total}",
+    "missing": "missing",
+    "missingHint": "No longer in the clone",
+    "detach": "Detach",
+    "detachLabel": "Detach {path}",
+    "tokens": "≈ {count} tokens",
+    "tokensWarning": "Above 1000 tokens — every review call pays this cost.",
+    "injectedNote": "Injected as an untrusted block (## Project context) into every run.",
+    "inheritedTitle": "Inherited from skills",
+    "inheritedVia": "via {skill}",
+    "serializesAs": "Serializes as",
+    "expand": "Show {path}",
+    "saveError": "Couldn’t save the attached documents. The change was undone.",
+    "loadError": "Couldn’t load project context",
+    "noRepoTitle": "No repository selected",
+    "noRepoBody": "Project context comes from a repository’s Markdown docs. Add a repository first.",
+    "noRepoLink": "Add a repository",
+    "noCloneTitle": "No local clone yet",
+    "noCloneBody": "Documents are read from the local clone, which is created when the repository is imported.",
+    "emptyTitle": "No Markdown documents",
+    "emptyBody": "This repository has no tracked .md files."
+  },
+  "drawer": {
+    "attached": "Attached",
+    "attach": "Attach",
+    "notFoundTitle": "Document not found",
+    "notFoundBody": "“{path}” is not a tracked Markdown file in this clone.",
+    "loadError": "Couldn’t load this document"
   }
 }

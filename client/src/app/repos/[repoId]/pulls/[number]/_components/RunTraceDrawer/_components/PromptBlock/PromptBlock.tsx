@@ -20,7 +20,18 @@ const miniBtnStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
-export function PromptBlock({ label, text, color }: { label: string; text: string; color: string }) {
+export function PromptBlock({
+  label,
+  text,
+  color,
+  modalTitle,
+}: {
+  label: string;
+  text: string;
+  color: string;
+  /** Fullscreen title when it should differ from the row label (e.g. no token suffix). */
+  modalTitle?: string;
+}) {
   const t = useTranslations("runs");
   const [open, setOpen] = React.useState(false);
   const [full, setFull] = React.useState(false);
@@ -73,7 +84,7 @@ export function PromptBlock({ label, text, color }: { label: string; text: strin
       {full && (
         <Modal
           width={1200}
-          title={label}
+          title={modalTitle ?? label}
           onClose={() => setFull(false)}
           footer={
             <Button kind="secondary" size="sm" icon={copied ? "Check" : "Copy"} onClick={copy}>

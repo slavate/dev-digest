@@ -249,12 +249,15 @@ export interface MockGitOptions {
   head?: string;
   /** Head `currentHead()` returns AFTER `sync()` runs — simulates fetch+reset advancing HEAD. */
   syncedHead?: string;
+  /** What `lastSyncedAt()` returns before any `sync()`; after a sync it is the sync time. */
+  syncedAt?: Date | null;
 }
 
 export class MockGitClient implements GitClient {
   public cloned: { repo: RepoRef; url: string }[] = [];
   public syncs: { repo: RepoRef; branch: string }[] = [];
   private syncedHead?: string;
+  private lastSync?: Date;
 
   constructor(private opts: MockGitOptions = {}) {}
 
@@ -270,7 +273,11 @@ export class MockGitClient implements GitClient {
     this.syncs.push({ repo, branch });
     // After a sync, HEAD advances to syncedHead (or stays at head if unset).
     this.syncedHead = this.opts.syncedHead ?? this.opts.head ?? 'a1b2c3d4';
+    this.lastSync = new Date();
     return { head: this.syncedHead };
+  }
+  async lastSyncedAt(): Promise<Date | null> {
+    return this.lastSync ?? this.opts.syncedAt ?? null;
   }
   async currentHead(): Promise<string> {
     return this.syncedHead ?? this.opts.head ?? 'a1b2c3d4';
@@ -292,6 +299,9 @@ export class MockGitClient implements GitClient {
   }
   async readFile(_repo: RepoRef, path: string): Promise<string> {
     return this.opts.files?.[path] ?? '';
+  }
+  async listTracked(): Promise<string[]> {
+    return Object.keys(this.opts.files ?? {}).filter((p) => p.endsWith('.md'));
   }
 }
 

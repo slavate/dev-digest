@@ -3,7 +3,7 @@ name: run-plan
 disable-model-invocation: true
 model: sonnet
 argument-hint: "<SPEC-NN | plan path> [extra requirements, design paths]"
-description: Runs the implementation half of DevDigest spec-driven development from an approved Development Plan: implementer runs, architecture review with fix iterations, full checks, plan verification with fix iterations. spec-creator and implementation-planner are run manually before it. Manual only: /run-plan SPEC-NN.
+description: "Runs the implementation half of DevDigest spec-driven development from an approved Development Plan: implementer runs, architecture review with fix iterations, full checks, plan verification with fix iterations. spec-creator and implementation-planner are run manually before it. Manual only: /run-plan SPEC-NN."
 ---
 
 # /run-plan: plan → code → arch fixes → checks → verification

@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { waitForPrRuns } from './helpers/runs.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
 import { MockLLMProvider, MockEmbedder, MockGitClient, MockGitHubClient } from '../src/adapters/mocks.js';
+import { TiktokenTokenizer } from '../src/adapters/tokenizer/index.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
 import type { Review } from '@devdigest/shared';
@@ -569,5 +570,252 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     // seed has 2 enabled agents; we may have created more above in this PR's ws.
     expect(body.runs.length).toBeGreaterThanOrEqual(2);
     await app.close();
+  });
+  // ---- Project context (SPEC-01): attached repo docs injected into the prompt ----
+
+  describe('project context in a run', () => {
+    const docText = (n: string) => `# ${n}\nbody of ${n}\n`;
+
+    async function ctxApp(files: Record<string, string>, gitOpts: { head?: string; syncedHead?: string; diff?: string } = {}) {
+      const git = new MockGitClient({ diff: DIFF, files, ...gitOpts });
+      const openai = new MockLLMProvider('openai', { structured: REVIEW_FIXTURE });
+      const app = await buildApp({
+        config: config(),
+        db: pg.handle.db,
+        overrides: {
+          embedder: new MockEmbedder(),
+          git,
+          github: new MockGitHubClient(),
+          llm: { openai, openrouter: new MockLLMProvider('openai', { structured: INTENT }) },
+        },
+      });
+      return { app, git, openai };
+    }
+    type CtxApp = Awaited<ReturnType<typeof ctxApp>>['app'];
+
+    const mkAgent = async (app: CtxApp, extra: object = {}) =>
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/agents',
+          payload: { name: `ctx-${repoSeq++}`, provider: 'openai', model: 'gpt-4.1', system_prompt: 'sys', ...extra },
+        })
+      ).json();
+
+    const mkSkill = async (app: CtxApp, name: string) =>
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/skills',
+          payload: { name, description: `Use when ${name}`, type: 'rubric', body: `rule ${name}` },
+        })
+      ).json();
+
+    const attach = (kind: 'agent' | 'skill', id: string, repoId: string, paths: string[]) =>
+      pg.handle.db.insert(t.contextAttachments).values(
+        paths.map((path, position) => ({
+          workspaceId,
+          repoId,
+          path,
+          position,
+          ...(kind === 'agent' ? { agentId: id } : { skillId: id }),
+        })),
+      );
+
+    /** Start a review, wait for the `expected`-th terminal run of the PR, return its trace. */
+    async function reviewTrace(app: CtxApp, prId: string, agentId: string, expected = 1) {
+      const res = await app.inject({ method: 'POST', url: `/pulls/${prId}/review`, payload: { agentId } });
+      const runId = res.json().runs[0].run_id;
+      await waitForPrRuns(pg.handle.db, prId, { expected });
+      const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+      expect(trace.stats, 'run should have finished and written a trace').toBeDefined();
+      return trace as {
+        specs_read: string[];
+        stats: { project_context_tokens?: number | null };
+        prompt_assembly: { specs: string | null; user: string };
+        project_context?: { sha: string; tokens: number; calls: number; docs: { path: string; tokens: number; status: string }[] };
+        log: { msg: string }[];
+      };
+    }
+    const userPrompt = (openai: MockLLMProvider, i = 0) =>
+      (openai.calls[i]!.req as { messages: { content: string }[] }).messages[1]!.content;
+
+    it('AC-27: injects the agent docs, then enabled skill docs in link order, each once; disabled skills add nothing', async () => {
+      const names = ['a', 'b', 'c', 'd', 'e'];
+      const { app, openai } = await ctxApp(Object.fromEntries(names.map((n) => [`docs/${n}.md`, docText(n)])));
+      const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const agent = await mkAgent(app);
+      const [on, linkOff, skillOff] = [await mkSkill(app, 'on'), await mkSkill(app, 'link-off'), await mkSkill(app, 'skill-off')];
+      await pg.handle.db.update(t.skills).set({ enabled: false }).where(eq(t.skills.id, skillOff.id));
+      await app.inject({
+        method: 'POST',
+        url: `/agents/${agent.id}/skills`,
+        payload: {
+          skills: [
+            { skill_id: on.id, enabled: true },
+            { skill_id: linkOff.id, enabled: false },
+            { skill_id: skillOff.id, enabled: true },
+          ],
+        },
+      });
+      await attach('agent', agent.id, repo.id, ['docs/b.md', 'docs/a.md']);
+      await attach('skill', on.id, repo.id, ['docs/a.md', 'docs/c.md']);
+      await attach('skill', linkOff.id, repo.id, ['docs/d.md']);
+      await attach('skill', skillOff.id, repo.id, ['docs/e.md']);
+
+      const trace = await reviewTrace(app, pr.id, agent.id);
+      expect(trace.specs_read).toEqual(['docs/b.md', 'docs/a.md', 'docs/c.md']);
+      expect(trace.project_context!.docs.map((x) => x.path)).toEqual(['docs/b.md', 'docs/a.md', 'docs/c.md']);
+      const prompt = userPrompt(openai);
+      expect(prompt).toContain('## Project context\n');
+      expect(prompt.match(/### docs\/a\.md/g)).toHaveLength(1);
+      expect(prompt).not.toContain('docs/d.md');
+      expect(prompt).not.toContain('docs/e.md');
+      await app.close();
+    });
+
+    it('AC-28: doc text is read from the clone through git.readFile at run time, the trace records the sha, and the text stays out of the system prompt', async () => {
+      const { app, git, openai } = await ctxApp({ 'specs/rules.md': docText('rules') }, { head: 'deadbeef' });
+      const readFile = vi.spyOn(git, 'readFile');
+      const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const agent = await mkAgent(app);
+      await attach('agent', agent.id, repo.id, ['specs/rules.md']);
+
+      const trace = await reviewTrace(app, pr.id, agent.id);
+      expect(readFile.mock.calls.map((c) => c[1])).toContain('specs/rules.md');
+      expect(trace.project_context!.sha).toBe('deadbeef');
+      expect(userPrompt(openai)).toContain('body of rules');
+      const system = (openai.calls[0]!.req as { messages: { content: string }[] }).messages[0]!.content;
+      expect(system).not.toContain('body of rules');
+      await app.close();
+    });
+
+    it('AC-31: specs_read lists the injected docs and project_context.docs records injected, truncated and missing', async () => {
+      const big = 'lorem ipsum '.repeat(7000);
+      const { app, openai } = await ctxApp({ 'docs/ok.md': docText('ok'), 'docs/big.md': big, 'README.md': 'outside the roots' });
+      const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const agent = await mkAgent(app);
+      await attach('agent', agent.id, repo.id, ['docs/ok.md', 'docs/big.md', 'docs/gone.md', 'README.md']);
+
+      const trace = await reviewTrace(app, pr.id, agent.id);
+      expect(trace.specs_read).toEqual(['docs/ok.md', 'docs/big.md']);
+      expect(trace.project_context!.docs.map((x) => [x.path, x.status])).toEqual([
+        ['docs/ok.md', 'injected'],
+        ['docs/big.md', 'truncated'],
+        ['docs/gone.md', 'missing'],
+        ['README.md', 'missing'],
+      ]);
+      expect(trace.project_context!.docs[2]!.tokens).toBe(0);
+      expect(userPrompt(openai)).not.toContain('outside the roots');
+      await app.close();
+    });
+
+    it('EC-1: a missing attached doc is skipped with a log line and the run still succeeds', async () => {
+      const { app, openai } = await ctxApp({ 'docs/ok.md': docText('ok') });
+      const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const agent = await mkAgent(app);
+      await attach('agent', agent.id, repo.id, ['docs/gone.md', 'docs/ok.md']);
+
+      const trace = await reviewTrace(app, pr.id, agent.id);
+      const [run] = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.prId, pr.id));
+      expect(run!.status).toBe('done');
+      expect(trace.log.map((l) => l.msg)).toContain('project context: docs/gone.md missing — skipped');
+      expect(trace.specs_read).toEqual(['docs/ok.md']);
+      expect(userPrompt(openai)).not.toContain('docs/gone.md');
+      await app.close();
+    });
+
+    it('EC-6: an oversize doc is cut at the cap with a truncation marker, logged, and marked truncated', async () => {
+      // ~14 000 tokens, over the 12 500-token per-doc cap.
+      const big = 'lorem ipsum '.repeat(7000);
+      const { app, openai } = await ctxApp({ 'docs/big.md': big });
+      const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const agent = await mkAgent(app);
+      await attach('agent', agent.id, repo.id, ['docs/big.md']);
+
+      const trace = await reviewTrace(app, pr.id, agent.id);
+      expect(trace.project_context!.docs).toEqual([expect.objectContaining({ path: 'docs/big.md', status: 'truncated' })]);
+      expect(trace.log.map((l) => l.msg)).toContain('project context: docs/big.md truncated at the per-doc cap');
+      const injected = trace.prompt_assembly.specs!;
+      expect(injected).toContain('\n…[truncated]\n</untrusted>');
+      expect(injected.length).toBeLessThan(big.length);
+      expect(userPrompt(openai)).toContain('…[truncated]');
+      await app.close();
+    });
+
+    it('EC-11: with no attachments the prompt has no Project context section and the trace has no project_context', async () => {
+      const { app, openai } = await ctxApp({ 'docs/unused.md': docText('unused') });
+      const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const agent = await mkAgent(app);
+
+      const trace = await reviewTrace(app, pr.id, agent.id);
+      expect(trace.prompt_assembly.specs).toBeNull();
+      expect(userPrompt(openai)).not.toContain('## Project context');
+      expect(trace.specs_read).toEqual([]);
+      expect(trace.project_context).toBeUndefined();
+      expect(trace.stats.project_context_tokens).toBe(0);
+      expect(trace.log.some((l) => l.msg.startsWith('project context:'))).toBe(false);
+      await app.close();
+    });
+
+    it('AC-32: the log shows N docs and T tokens, and stats.project_context_tokens is the token count of the injected block', async () => {
+      const { app } = await ctxApp({ 'docs/a.md': docText('a'), 'specs/b.md': docText('b') });
+      const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const agent = await mkAgent(app);
+      await attach('agent', agent.id, repo.id, ['docs/a.md', 'specs/b.md']);
+
+      const trace = await reviewTrace(app, pr.id, agent.id);
+      const tokens = new TiktokenTokenizer().count(trace.prompt_assembly.specs!);
+      expect(tokens).toBeGreaterThan(0);
+      expect(trace.stats.project_context_tokens).toBe(tokens);
+      expect(trace.project_context).toMatchObject({ tokens, calls: 1 });
+      expect(trace.log.map((l) => l.msg)).toContain(`project context: 2 docs, ${tokens} tokens`);
+      // single call: no "× calls" line
+      expect(trace.log.some((l) => l.msg.includes('calls'))).toBe(false);
+      await app.close();
+    });
+
+    it('AC-33: a map-reduce run logs tokens × calls and records the call count in the trace', async () => {
+      const diff2 = `${DIFF}
+diff --git a/src/other.ts b/src/other.ts
+--- a/src/other.ts
++++ b/src/other.ts
+@@ -1,2 +1,3 @@
+ a
++b
+ c`;
+      const { app, openai } = await ctxApp({ 'docs/a.md': docText('a') }, { diff: diff2 });
+      const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const agent = await mkAgent(app, { strategy: 'map-reduce' });
+      await attach('agent', agent.id, repo.id, ['docs/a.md']);
+
+      const trace = await reviewTrace(app, pr.id, agent.id);
+      const tokens = trace.stats.project_context_tokens!;
+      expect(openai.calls).toHaveLength(2);
+      expect(trace.project_context).toMatchObject({ tokens, calls: 2 });
+      expect(trace.log.map((l) => l.msg)).toContain(`project context: ≈ ${tokens} tokens × 2 calls`);
+      await app.close();
+    });
+
+    it('EC-14: after a sync the next run injects the newer commit text and records the newer sha', async () => {
+      const files: Record<string, string> = { 'docs/a.md': 'OLD text of the doc' };
+      const { app, git, openai } = await ctxApp(files, { head: 'sha-old', syncedHead: 'sha-new' });
+      const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const agent = await mkAgent(app);
+      await attach('agent', agent.id, repo.id, ['docs/a.md']);
+
+      const first = await reviewTrace(app, pr.id, agent.id, 1);
+      expect(first.project_context!.sha).toBe('sha-old');
+      expect(first.prompt_assembly.specs).toContain('OLD text of the doc');
+
+      await git.sync({ owner: repo.owner, name: repo.name }, 'main');
+      files['docs/a.md'] = 'NEW text of the doc';
+      const second = await reviewTrace(app, pr.id, agent.id, 2);
+      expect(second.project_context!.sha).toBe('sha-new');
+      expect(second.prompt_assembly.specs).toContain('NEW text of the doc');
+      expect(second.prompt_assembly.specs).not.toContain('OLD text');
+      expect(userPrompt(openai, openai.calls.length - 1)).toContain('NEW text of the doc');
+      await app.close();
+    });
   });
 });

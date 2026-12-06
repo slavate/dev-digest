@@ -5,12 +5,13 @@ import { useTranslations } from "next-intl";
 import { Badge, Button, Markdown, Tabs } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
 import { useDeleteSkill } from "@/lib/hooks/skills";
+import { ContextTab } from "@/components/context-docs/ContextTab";
 import { SkillTypeBadge, SkillTypeIcon } from "@/components/skill-type-badge/SkillTypeBadge";
 import { ConfigTab } from "./_components/ConfigTab/ConfigTab";
 import { VersionsTab } from "./_components/VersionsTab/VersionsTab";
 import { s } from "./styles";
 
-const TABS = ["config", "preview", "versions"] as const;
+const TABS = ["config", "context", "preview", "versions"] as const;
 type Tab = (typeof TABS)[number];
 
 /** Right-hand pane: the selected skill's header, then Config / Preview / Versions. */
@@ -58,6 +59,7 @@ export function SkillDetail({ skill, onDeleted }: { skill: Skill; onDeleted: () 
         <div hidden={tab !== "config"}>
           <ConfigTab key={`${skill.id}:${skill.version}`} skill={skill} />
         </div>
+        {tab === "context" && <ContextTab key={skill.id} owner={{ kind: "skill", id: skill.id }} />}
         {tab === "preview" && (
           <>
             <h2 style={s.h2}>{t("previewTab.title")}</h2>

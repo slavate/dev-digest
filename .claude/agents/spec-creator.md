@@ -1,8 +1,8 @@
 ---
 name: spec-creator
 description: "Writes DevDigest feature specs for spec-driven development in two phases. Phase 1 reads the request, the code and the design sources (screenshots, HTML mockups, text) and returns questions, design gaps, edge cases, module-interaction issues and UX proposals for the user; it writes nothing. Phase 2 takes the user's answers and writes the spec (fixed template, EARS acceptance criteria) as a draft: top-level specs/ for features that touch several modules, <module>/specs/ for one module. Writes only those spec drafts. Use when a new feature starts, before the implementation-planner."
-tools: Read, Grep, Glob, Edit, Write
-disallowedTools: Bash, NotebookEdit, Agent, Skill, WebFetch, WebSearch
+tools: Read, Grep, Glob, Edit, Write, Agent, Skill
+disallowedTools: Bash, NotebookEdit, WebFetch, WebSearch
 model: opus
 maxTurns: 40
 color: cyan

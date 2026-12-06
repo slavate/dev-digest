@@ -1,0 +1,7 @@
+{
+  "_note": "USD per 1M tokens, Anthropic first-party API list prices (claude-api skill, cached 2026-11-03). cache_write_5m = 1.25x input, cache_write_1h = 2x input. Haiku 5.5 uses the <=100K-prompt rate. On a Claude subscription these are API-equivalent costs, not your bill. Update when prices change.",
+  "claude-fable-5-2": { "input": 8, "cache_write_5m": 10, "cache_write_1h": 16, "cache_read": 0.2, "output": 40 },
+  "claude-opus-5-5": { "input": 4, "cache_write_5m": 5, "cache_write_1h": 8, "cache_read": 0.2, "output": 20 },
+  "claude-sonnet-5-5": { "input": 2, "cache_write_5m": 2.5, "cache_write_1h": 4, "cache_read": 0.1, "output": 10 },
+  "claude-haiku-5-5": { "input": 0.1, "cache_write_5m": 0.125, "cache_write_1h": 0.2, "cache_read": 0.01, "output": 0.5 }
+}
