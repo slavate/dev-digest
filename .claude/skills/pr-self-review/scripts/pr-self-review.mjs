@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 const SKILLS_DIR = '.claude/skills';
 // Skills that are not code-review criteria.
-const SKIP_SKILLS = new Set(['pr-self-review', 'mermaid-diagram', 'engineering-insights']);
+const SKIP_SKILLS = new Set(['pr-self-review', 'mermaid-diagram', 'engineering-insights', 'workflow-retro']);
 // Still part of diff_hash, never sent to a reviewer.
 const IGNORED = [
   /(^|\/)(pnpm-lock\.yaml|package-lock\.json)$/,

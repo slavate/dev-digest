@@ -70,6 +70,8 @@ export const RunStats = z.object({
   grounding: z.string(),
   // Tokens of the skills prompt block; nullish — older traces and failed runs have none.
   skills_tokens: z.number().int().nullish(),
+  // Tokens of the Project context block; nullish — older traces have none.
+  project_context_tokens: z.number().int().nullish(),
 });
 export type RunStats = z.infer<typeof RunStats>;
 
@@ -89,6 +91,21 @@ export const RunTrace = z.object({
   raw_output: z.string(),
   memory_pulled: z.array(MemoryPulled),
   specs_read: z.array(z.string()),
+  // What Project context sent: absent on older traces and runs without attached docs.
+  project_context: z
+    .object({
+      sha: z.string(),
+      tokens: z.number().int(),
+      calls: z.number().int(),
+      docs: z.array(
+        z.object({
+          path: z.string(),
+          tokens: z.number().int(),
+          status: z.enum(['injected', 'truncated', 'missing']),
+        }),
+      ),
+    })
+    .optional(),
   log: z.array(RunLogLine),
 });
 export type RunTrace = z.infer<typeof RunTrace>;

@@ -12,6 +12,9 @@ import {
 } from 'drizzle-orm/pg-core';
 import { workspaces } from './core';
 import { repos } from './repos';
+import { agents } from './agents';
+import { skills } from './skills';
+import { now } from './_shared';
 
 // ============================================================ Context & codebase
 
@@ -124,3 +127,32 @@ export const onboarding = pgTable('onboarding', {
   json: jsonb('json').notNull(),
   generatedAt: timestamp('generated_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+/**
+ * Project Context attachments: repo docs attached to an agent OR a skill, per
+ * repo, in order. Exactly one of `agentId` / `skillId` is set (enforced by the
+ * service, shortcut: no CHECK constraint). NULLs are distinct in unique
+ * indexes, so each unique index only constrains its own owner's rows.
+ */
+export const contextAttachments = pgTable(
+  'context_attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    repoId: uuid('repo_id')
+      .notNull()
+      .references(() => repos.id, { onDelete: 'cascade' }),
+    agentId: uuid('agent_id').references(() => agents.id, { onDelete: 'cascade' }),
+    skillId: uuid('skill_id').references(() => skills.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    position: integer('position').notNull(),
+    createdAt: now(),
+  },
+  (t) => ({
+    repoIdx: index('context_attachments_repo_idx').on(t.repoId),
+    agentUq: uniqueIndex('context_attachments_agent_repo_path_uq').on(t.agentId, t.repoId, t.path),
+    skillUq: uniqueIndex('context_attachments_skill_repo_path_uq').on(t.skillId, t.repoId, t.path),
+  }),
+);

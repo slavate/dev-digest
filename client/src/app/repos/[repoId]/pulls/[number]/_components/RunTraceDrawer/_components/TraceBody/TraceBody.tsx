@@ -19,6 +19,15 @@ import { Row, Stat } from "../atoms";
 export function TraceBody({ trace, findings }: { trace: RunTrace; findings: FindingRecord[] }) {
   const t = useTranslations("runs");
   const stats = trace.stats;
+  const pc = trace.project_context;
+  const missingDocs = pc?.docs.filter((d) => d.status === "missing") ?? [];
+  const specsLabel = !pc
+    ? t("trace.prompt.specs")
+    : `${t("trace.prompt.specs")} ${
+        pc.calls > 1
+          ? t("trace.prompt.tokensCalls", { count: pc.tokens, calls: pc.calls })
+          : t("trace.prompt.tokensApprox", { count: pc.tokens })
+      }`;
   return (
     <>
       <TraceSection icon="Settings" title={t("trace.configuration")}>
@@ -38,14 +47,21 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
           </Row>
           <Row label={t("trace.config.specsRead")}>
             <div style={s.specsWrap}>
-              {trace.specs_read.length === 0 ? (
+              {trace.specs_read.length === 0 && missingDocs.length === 0 ? (
                 <span style={s.specsNone}>{t("trace.config.none")}</span>
               ) : (
-                trace.specs_read.map((sp, i) => (
-                  <span key={i} className="mono" style={s.spec}>
-                    {sp}
-                  </span>
-                ))
+                <>
+                  {trace.specs_read.map((sp, i) => (
+                    <span key={i} className="mono" style={s.spec}>
+                      {sp}
+                    </span>
+                  ))}
+                  {missingDocs.map((d) => (
+                    <span key={d.path} className="mono" style={s.spec}>
+                      {d.path} <span style={s.specsNone}>({t("trace.config.missing")})</span>
+                    </span>
+                  ))}
+                </>
               )}
             </div>
           </Row>
@@ -91,7 +107,12 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
           <PromptBlock label={t("trace.prompt.repoMap")} text={trace.prompt_assembly.repo_map} color={PROMPT_COLORS.repoMap} />
         )}
         {trace.prompt_assembly.specs != null && (
-          <PromptBlock label={t("trace.prompt.specs")} text={trace.prompt_assembly.specs} color={PROMPT_COLORS.specs} />
+          <PromptBlock
+            label={specsLabel}
+            modalTitle={t("trace.prompt.specs")}
+            text={trace.prompt_assembly.specs}
+            color={PROMPT_COLORS.specs}
+          />
         )}
         {trace.prompt_assembly.callers != null && (
           <PromptBlock label={t("trace.prompt.callers")} text={trace.prompt_assembly.callers} color={PROMPT_COLORS.callers} />

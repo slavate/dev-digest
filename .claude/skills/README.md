@@ -19,6 +19,7 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
 | [pr-self-review](pr-self-review/SKILL.md) | Workflow | Pre-PR review: CI checks + scope-matched skills on the local diff, PASS/FAIL verdict (the `gh pr` blocking hook is currently off). Manual only: run `/pr-self-review` yourself |
 | [run-plan](run-plan/SKILL.md) | Workflow | Spec-driven implementation from a saved Development Plan: implementer → architecture-review fix loop → `checks --full` → plan-verifier fix loop. Manual only: `/run-plan SPEC-NN` |
+| [workflow-retro](workflow-retro/SKILL.md) | Workflow | Retro of a multi-agent run (from the conversation; `--deep` parses transcripts): cost per agent, errors, duplication, misses, then ranked proposals applied on your yes. Output: chat + one file per retro in `docs/retro/ledger/`. Manual only: `/workflow-retro [SPEC-NN] [--deep]` |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
 
 ## What Are Skills?

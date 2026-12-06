@@ -99,6 +99,13 @@
       "when": 1796326337907,
       "tag": "0013_glorious_emma_frost",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796565204057,
+      "tag": "0014_tough_wilson_fisk",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { simpleGit, type SimpleGit } from 'simple-git';
 import { join, resolve, sep } from 'node:path';
-import { mkdir, readFile, access, rm, realpath } from 'node:fs/promises';
+import { mkdir, readFile, access, rm, realpath, stat, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import type {
   GitClient,
@@ -18,6 +18,8 @@ import { parseUnifiedDiff } from './diff-parser.js';
  * when it isn't, the indexer falls back to a full reindex.
  */
 const RESYNC_FETCH_DEPTH = 50;
+/** Touched in .git after each successful sync(); PR-head fetches rewrite FETCH_HEAD, so its mtime can't tell a resync apart. */
+export const SYNC_MARKER = 'devdigest-synced';
 
 /** Only origin whose clones/fetches ever receive the GitHub token. */
 const GITHUB_ORIGIN = 'https://github.com/';
@@ -222,6 +224,7 @@ export class SimpleGitClient implements GitClient {
     await (await this.netGit(dest)).fetch(['origin', branch, '--depth', String(RESYNC_FETCH_DEPTH)]);
     const g = this.git(repo);
     await g.reset(['--hard', `origin/${branch}`]);
+    await writeFile(join(dest, '.git', SYNC_MARKER), new Date().toISOString());
     return { head: (await g.revparse(['HEAD'])).trim() };
   }
 
@@ -262,6 +265,21 @@ export class SimpleGitClient implements GitClient {
       author: c.author_name,
       date: c.date,
     }));
+  }
+
+  async lastSyncedAt(repo: RepoRef): Promise<Date | null> {
+    const gitDir = join(this.clonePathFor(repo), '.git');
+    // No marker yet → the clone itself; HEAD is written at clone and never moved by PR-head fetches.
+    for (const file of [SYNC_MARKER, 'HEAD']) {
+      const st = await stat(join(gitDir, file)).catch(() => null);
+      if (st) return st.mtime;
+    }
+    return null;
+  }
+
+  async listTracked(repo: RepoRef, pathspec: string): Promise<string[]> {
+    const raw = await this.git(repo).raw(['ls-files', '-z', '--', pathspec]);
+    return raw.split('\0').filter((s) => s.length > 0);
   }
 
   async readFile(repo: RepoRef, path: string): Promise<string> {

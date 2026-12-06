@@ -224,6 +224,13 @@ export interface GitClient {
   blame(repo: RepoRef, path: string): Promise<BlameLine[]>;
   log(repo: RepoRef, path?: string): Promise<GitCommit[]>;
   readFile(repo: RepoRef, path: string): Promise<string>;
+  /** Git-tracked files matching `pathspec` (`git ls-files`), repo-relative. */
+  listTracked(repo: RepoRef, pathspec: string): Promise<string[]>;
+  /**
+   * When the clone was last synced to origin: the last successful `sync()`, else the clone
+   * time. PR-head fetches do not count. null when the repo is not cloned.
+   */
+  lastSyncedAt(repo: RepoRef): Promise<Date | null>;
   clonePathFor(repo: RepoRef): string;
 }
 

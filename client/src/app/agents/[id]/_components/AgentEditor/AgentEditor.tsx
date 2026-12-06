@@ -8,6 +8,7 @@ import { EmptyState, Tabs } from "@devdigest/ui";
 import type { Agent } from "@devdigest/shared";
 import { ConfigTab } from "./_components/ConfigTab";
 import { SkillsTab } from "./_components/SkillsTab";
+import { ContextTab } from "@/components/context-docs/ContextTab";
 import { TABS } from "./constants";
 import { s } from "./styles";
 
@@ -26,7 +27,8 @@ export function AgentEditor({ agent, tab, onTab }: { agent: Agent; tab: string; 
           <ConfigTab agent={agent} />
         </div>
         {tab === "skills" && <SkillsTab key={agent.id} agent={agent} />}
-        {tab !== "config" && tab !== "skills" && current && (
+        {tab === "context" && <ContextTab key={agent.id} owner={{ kind: "agent", id: agent.id }} />}
+        {tab !== "config" && tab !== "skills" && tab !== "context" && current && (
           <EmptyState icon="Clock" title={t("editor.soonTitle", { tab: current.label })} body={t("editor.soonBody")} />
         )}
       </div>

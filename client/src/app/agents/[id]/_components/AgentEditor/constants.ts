@@ -8,6 +8,7 @@ export interface EditorTab {
 export const TABS: readonly EditorTab[] = [
   { key: "config", labelKey: "editor.tabs.config" },
   { key: "skills", labelKey: "editor.tabs.skills" },
+  { key: "context", labelKey: "editor.tabs.context" },
   { key: "evals", labelKey: "editor.tabs.evals" },
   { key: "stats", labelKey: "editor.tabs.stats" },
   { key: "ci", labelKey: "editor.tabs.ci" },
