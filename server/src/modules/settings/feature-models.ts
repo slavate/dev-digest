@@ -5,6 +5,7 @@ import {
   type FeatureModelId,
 } from '@devdigest/shared';
 import type { Container } from '../../platform/container.js';
+import { ConfigError } from '../../platform/errors.js';
 import * as t from '../../db/schema.js';
 import { rowsToSettings } from './helpers.js';
 
@@ -19,11 +20,13 @@ import { rowsToSettings } from './helpers.js';
  */
 
 const DEFAULTS = Object.fromEntries(
-  FEATURE_MODELS.map((f) => [f.id, { provider: f.defaultProvider, model: f.defaultModel }]),
-) as Record<FeatureModelId, FeatureModelChoice>;
+  FEATURE_MODELS.flatMap((f) =>
+    f.defaultProvider && f.defaultModel ? [[f.id, { provider: f.defaultProvider, model: f.defaultModel }]] : [],
+  ),
+) as Partial<Record<FeatureModelId, FeatureModelChoice>>;
 
-/** The registry default (provider+model) for a feature — no DB read. */
-export function defaultFeatureModel(id: FeatureModelId): FeatureModelChoice {
+/** The registry default (provider+model) for a feature — no DB read; undefined when it has none (risk_brief). */
+export function defaultFeatureModel(id: FeatureModelId): FeatureModelChoice | undefined {
   return DEFAULTS[id];
 }
 
@@ -47,11 +50,16 @@ export async function getFeatureModelOverride(
   return parsed.success ? parsed.data : undefined;
 }
 
-/** Resolve `id` to a concrete provider+model: workspace override, else registry default. */
+/** Resolve `id` to a concrete provider+model: workspace override, else registry default; ConfigError when neither exists. */
 export async function resolveFeatureModel(
   container: Container,
   workspaceId: string,
   id: FeatureModelId,
 ): Promise<FeatureModelChoice> {
-  return (await getFeatureModelOverride(container, workspaceId, id)) ?? DEFAULTS[id];
+  const choice = (await getFeatureModelOverride(container, workspaceId, id)) ?? DEFAULTS[id];
+  if (!choice) {
+    const label = FEATURE_MODELS.find((f) => f.id === id)?.label ?? id;
+    throw new ConfigError(`No model is chosen for ${label}: choose a model for ${label} in Settings → Models.`);
+  }
+  return choice;
 }

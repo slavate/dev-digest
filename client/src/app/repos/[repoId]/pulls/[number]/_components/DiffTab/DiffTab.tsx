@@ -4,7 +4,7 @@ import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { SectionLabel, Button, SEV } from "@devdigest/ui";
-import { DiffViewer, type DiffCommentApi } from "@/components/diff-viewer";
+import { DiffViewer, type DiffCommentApi, type DiffFocus } from "@/components/diff-viewer";
 import { usePrComments, useCreatePrComment } from "@/lib/hooks/reviews";
 import { smartDiffQueryOptions } from "@/lib/hooks/smart-diff";
 import { notify } from "@/lib/toast";
@@ -23,9 +23,22 @@ interface DiffTabProps {
   /** For the "open on GitHub" links of the inline finding cards. */
   repoFullName?: string | null;
   headSha?: string | null;
+  /** File (and line) from the URL, already validated against `files`. */
+  focus?: DiffFocus;
+  /** Shown as a "Back to brief" chip while `focus` is set. */
+  onBackToBrief?: () => void;
 }
 
-export function DiffTab({ prId, filesCount, files, canComment, repoFullName, headSha }: DiffTabProps) {
+function BackToBrief({ onClick }: { onClick: () => void }) {
+  const t = useTranslations("brief");
+  return (
+    <Button kind="ghost" size="sm" icon="ChevronLeft" onClick={onClick}>
+      {t("backToBrief")}
+    </Button>
+  );
+}
+
+export function DiffTab({ prId, filesCount, files, canComment, repoFullName, headSha, focus, onBackToBrief }: DiffTabProps) {
   const t = useTranslations("prReview.smartDiff");
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
@@ -86,6 +99,7 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
       >
         {t("filesChanged")}
       </SectionLabel>
+      {focus && onBackToBrief && <BackToBrief onClick={onBackToBrief} />}
       <div style={s.bar}>
         <span className="mono tnum" style={s.stats}>
           {t("filesCount", { count: filesCount })} · <span style={s.addText}>+{additions}</span>{" "}
@@ -107,9 +121,9 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
       </div>
       {noReview && <p style={s.empty}>{t("noReviewYet")}</p>}
       {order === "smart" && smartDiff ? (
-        <SmartDiffGroups groups={groups} flagged={flagged} commenting={commenting} annotations={annotations} />
+        <SmartDiffGroups groups={groups} flagged={flagged} commenting={commenting} annotations={annotations} {...(focus ? { focus } : {})} />
       ) : (
-        <DiffViewer files={files} commenting={commenting} annotations={annotations} />
+        <DiffViewer files={files} commenting={commenting} annotations={annotations} {...(focus ? { focus } : {})} />
       )}
     </section>
   );
