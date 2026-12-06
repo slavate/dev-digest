@@ -22,6 +22,7 @@ const CODE = /\.[cm]?[jt]sx?$/;
 
 // paths: any match selects the file. content: tested against the text of code files.
 // tests: test files are reviewed only by skills that set it.
+// reviewOnly: a review criterion only; implementation-planner and implementer never load it while writing code.
 const SKILL_MAP = {
   'next-best-practices': { paths: [/^client\/src\/app\//, /^client\/next\.config\.mjs$/] },
   'frontend-ui-architecture': { paths: [/^client\/.*\.[cm]?tsx?$/], tests: true },
@@ -31,9 +32,10 @@ const SKILL_MAP = {
   'onion-architecture': { paths: [/^server\/src\/.*\.ts$/, /^reviewer-core\/src\/.*\.ts$/], tests: true },
   'drizzle-orm-patterns': { paths: [/^server\/src\/db\/.*\.ts$/], content: /from\s+['"]drizzle-orm/ },
   'postgresql-table-design': { paths: [/^server\/src\/db\/schema/, /^server\/src\/db\/migrations\/.*\.sql$/] },
-  zod: { paths: [/\/vendor\/shared\/contracts\//], content: /from\s+['"]zod['"]/ },
-  'typescript-expert': { paths: [/\.tsx?$/], tests: true },
-  security: {
+  'zod': { paths: [/\/vendor\/shared\/contracts\//], content: /from\s+['"]zod['"]/ },
+  'typescript-expert': { paths: [/\.tsx?$/], tests: true, reviewOnly: true },
+  'security': {
+    reviewOnly: true,
     paths: [/^(server|reviewer-core|mcp)\/.*\.ts$/],
     content: /dangerouslySetInnerHTML|process\.env|localStorage|\bfetch\(|\beval\(|child_process/,
   },
