@@ -10,7 +10,7 @@ Roadmap M4 (`devdigest-mcp`). A local MCP server that exposes DevDigest reviewer
 | D1 | TypeScript, stdio, local only. Thin proxy over the running REST API (`127.0.0.1:3001`); no DI container, DB or secrets in the MCP process. |
 | D2 | New package `mcp/` with its own lockfile, `@modelcontextprotocol/server` v2 (2.4.0) and Zod 4. It does not import runtime schemas from `@devdigest/shared` (Zod 3). |
 | D3 | Started on its own; not added to `scripts/dev.sh`. "Independent" means a separate start: the API and Postgres must be running when a tool is called. |
-| D4 | Five tools: `list_agents`, `run_agent_on_pr`, `get_findings`, `get_conventions`, `get_blast_radius` (stub). No `list_prs` / `list_repos`. |
+| D4 | Five tools: `list_agents`, `run_agent_on_pr`, `get_findings`, `get_conventions`, `get_blast_radius`. No `list_prs` / `list_repos`. |
 | D5 | Small `server/` changes are allowed: look up a run by `run_id`; fail a run with an empty diff before any LLM call. |
 | D6 | `run_agent_on_pr` blocks until the run ends, with progress that carries `run_id`. Safety limit 15 min, then an error with `run_id`. |
 | D7 | If the client cancels the call, the run keeps going. The MCP server never calls `/runs/:id/cancel`. |
@@ -46,7 +46,7 @@ progress, filtering, truncation and next-step error texts live in `mcp/`, as do 
 
 Common: `repo` is `owner/name` (case-insensitive), `pr` is the PR number (integer > 0), `agent` is the
 agent id (uuid) from `list_agents`, `run_id` is a uuid. Read tools set `readOnlyHint: true` and must
-not call any endpoint that writes (`GET /repos/:id/pulls` and `GET /pulls/:id` both write).
+not call any endpoint that writes (`GET /repos/:id/pulls` writes unless called with `?sync=false`; `GET /pulls/:id` always writes).
 
 | Tool | Args | Returns | API calls |
 |---|---|---|---|
@@ -54,7 +54,7 @@ not call any endpoint that writes (`GET /repos/:id/pulls` and `GET /pulls/:id` b
 | `run_agent_on_pr` | `repo`, `pr`, `agent` | `RunResult` (+ `reused: true` when attached) | `GET /repos`, `GET /agents`, `GET /repos/:id/pulls`, `GET /pulls/:id`, `GET /pulls/:id/runs/active`, `POST /pulls/:id/review {agentId}`, poll `GET /runs/:id` |
 | `get_findings` | `run_id`, `severity?` (`CRITICAL`\|`WARNING`\|`SUGGESTION`), `limit?` (default 20, max 50), `offset?` | `RunResult` | `GET /runs/:id` |
 | `get_conventions` | `repo`, `limit?` (default 30, max 50), `offset?` | `{repo, conventions:[{rule,evidence_path,evidence_snippet≤200}], total_accepted, pending_count, next_offset, next_step}` | `GET /repos`, `GET /repos/:id/conventions` (never `…/extract`) |
-| `get_blast_radius` | `repo`, `pr` | always `isError`: not implemented yet, do not retry | none |
+| `get_blast_radius` | `repo`, `pr` | `BlastRadius` of the PR (`changed_symbols`, `downstream`, `summary`, optional `degraded`/`reason`) plus `repo`, `pr`, `next_step`; read-only (`GET /repos/:id/pulls?sync=false`, `GET /pulls/:id/blast`) | none |
 
 `RunResult`: `run_id`, `status` (`running`\|`done`\|`failed`\|`cancelled`), `verdict`
 (`approve`\|`comment`\|`request_changes`\|null), `score` (0–100\|null), `summary`, `counts`
@@ -141,7 +141,7 @@ and set `next_offset`.
 
 ## Out of scope
 
-Blast radius implementation, `list_prs` / `list_repos`, adding repos, running all agents at once, HTTP
+`list_prs` / `list_repos`, adding repos, running all agents at once, HTTP
 transport, auth, MCP Tasks, fixing the existing cancel race (`server/INSIGHTS.md`, Open Questions), a
 server-side duplicate-run guard (D13), a server "import PR and run" use case (D14), and fixing the
 existing onion violations in `pulls/routes.ts`, `run-executor.ts` and `diff-loader.ts`.

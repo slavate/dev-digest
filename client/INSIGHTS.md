@@ -8,6 +8,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## What Works
 
+- 2026-12-05 — For a visual check of the Overview Blast radius card use `slavate/dev-digest` PR #17 in the dev DB (74 symbols, 20 callers, 2 endpoints after one `GET /pulls/:id`); the seeded `acme/payments-api` #482 has no clone, so it always shows the degraded `no_data` notice with 0 symbols — `pulls/[number]/_components/BlastRadiusCard` — a PR never opened also has no `pr_files`, so open it once (UI or `GET /pulls/:id`) before judging the card.
+
 - 2026-12-04 — For a visual check of inline findings in the Files changed tab, use a `slavate/dev-digest` PR (e.g. #4) in the dev DB: the seeded `acme/payments-api` PR #482 has no `patch` in `pr_files`, so every finding lands in the "outside the shown diff" block and line markers never render — `components/diff-viewer/FileCard` `outside` — screenshot via the worktree API/web on :3201/:3200 recipe below.
 
 - 2026-12-01 — A page-level test can render the real `AppShell` + `RepoProvider` (no `vi.mock` of own components): mock only `next/navigation` (`usePathname` → `/repos/r1/…`, `useRouter` → `{ push }`), add the `shell` messages next to the page's, and let the `fetch` stub answer `/repos` with `[Repo]` and everything else with `[]` — `conventions/_components/ConventionsView/ConventionsView.test.tsx` — copy it for other repo-scoped views instead of mocking `@/lib/repo-context`.
@@ -24,6 +26,9 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-11-30 — Checking dialog focus from a CDP script with `element.click()` gives a false failure: a programmatic click doesn't focus the button, so focus "returns" to `<body>` after close; jsdom also doesn't move focus on Tab — `vendor/ui/kit/Modal.tsx` `useDialogKeyboard` — focus the opener and send a real Enter key; check Tab trapping with real key events in a browser.
 
 ## Codebase Patterns
+
+- 2026-12-05 — User correction: when a task comes with mockups, build everything shown in them, including parts the brief calls optional (Blast radius Graph view, "Prior PRs touching these files", refresh after Resync); shipping only the core and listing the rest as "skipped" was rejected — `pulls/[number]/_components/BlastRadiusCard` — compare the rendered card with the mockup PNGs (CDP screenshot) before reporting done.
+- 2026-12-05 — The Overview grid column is ~496px wide at any window width (page max-width), so the Blast radius stats row + Tree|Graph toggle have ~458px; four stats with 2-digit counts only fit with 10px gaps and 9px toggle padding — `BlastRadiusCard/styles.ts` `stats`, `segmentFor` — measure with `getBoundingClientRect` over CDP before changing sizes or adding a stat.
 
 - 2026-12-04 — After a review run, `["reviews", prId]` was refetched only by `FindingsTab.onRunDone` (SSE), which is mounted only on the Findings tab, so the Files changed annotations stayed stale; `pulls/[number]/page.tsx` now also refetches reviews + run history on the `usePrActiveRuns` running → idle edge (ref + effect with no deps array on purpose) — `page.tsx` `wasRunning` — hook anything that must refresh after a run on any tab there, not into a tab component.
 - 2026-12-04 — One Show/Hide comments toggle gates both GitHub threads and diff annotations (finding cards under the line and the "outside the shown diff" block) via `!commenting || commenting.showComments`; markers, file dots and group counters are never gated, and the button count includes dismissed findings while dots don't — `components/diff-viewer/CodeLine`, `FileCard`, `DiffTab` `commentCount` — reuse `DiffCommentApi.showComments` for any new inline overlay instead of adding a second visibility prop.

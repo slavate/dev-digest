@@ -1,8 +1,8 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import * as z from 'zod/v4';
-import { ApiError, findRepo, getRun, type Api } from './api.js';
+import { ApiError, findPullId, findRepo, getRun, prNotFound, type Api } from './api.js';
 import { buildRunResult, truncate } from './result.js';
-import { ApiActiveRun, ApiAgent, ApiPull, ApiPullDetail, ApiRunStarted, type RunResult } from './schemas.js';
+import { ApiActiveRun, ApiAgent, ApiPullDetail, ApiRunStarted, type RunResult } from './schemas.js';
 
 export interface RunArgs {
   repo: string;
@@ -37,18 +37,13 @@ export async function runAgentOnPr(args: RunArgs, options: RunOptions): Promise<
     );
   }
 
-  const prNotFound = new ApiError(
-    `PR #${args.pr} not found in ${repo.full_name}. Check the number (gh pr list); DevDigest syncs PRs only with a GitHub token.`,
-  );
   // Both GETs write: the first syncs the PR list, the second imports the PR's files.
-  const pulls = await api.get(`/repos/${encodeURIComponent(repo.id)}/pulls`, z.array(ApiPull), signal);
-  const prId = pulls.find((p) => p.number === args.pr)?.id;
-  if (!prId) throw prNotFound;
+  const prId = await findPullId(api, repo, args.pr, { signal });
   const pullPath = `/pulls/${encodeURIComponent(prId)}`;
   try {
     await api.get(pullPath, ApiPullDetail, signal);
   } catch (err) {
-    throw err instanceof ApiError && err.status === 404 ? prNotFound : err;
+    throw err instanceof ApiError && err.status === 404 ? prNotFound(repo.full_name, args.pr) : err;
   }
 
   const active = await api.get(`${pullPath}/runs/active`, z.array(ApiActiveRun), signal);

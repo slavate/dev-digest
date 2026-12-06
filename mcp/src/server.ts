@@ -1,9 +1,9 @@
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
-import { findRepo, getRun, type Api } from './api.js';
+import { findPullId, findRepo, getRun, type Api } from './api.js';
 import { buildRunResult, fitResult, truncate } from './result.js';
 import { runAgentOnPr } from './run-agent.js';
-import { ApiAgent, ApiConvention, RunResult, Severity } from './schemas.js';
+import { ApiAgent, ApiBlastRadius, ApiConvention, RunResult, Severity } from './schemas.js';
 
 export const INSTRUCTIONS =
   'DevDigest runs AI reviewer agents on GitHub pull requests of repos added to the local DevDigest app. ' +
@@ -143,14 +143,53 @@ export function createServer({ api, pollMs = 5_000, limitMs = 15 * 60_000 }: Ser
   server.registerTool(
     'get_blast_radius',
     {
-      description: 'Blast radius of a pull request. Not implemented yet.',
+      description:
+        'What else a pull request can break: changed symbols, their callers (file:line at indexed_sha), and affected endpoints and crons. ' +
+        'Call it before reviewing a PR or judging its risk. Read-only, from the repo index; the PR must have been opened once in the DevDigest web UI.',
       inputSchema: z.object({ repo, pr }),
       annotations: readOnly,
     },
-    async () => ({
-      content: [{ type: 'text', text: 'get_blast_radius is not implemented yet. Do not retry; continue without it.' }],
-      isError: true,
-    }),
+    async (args, ctx) => {
+      const signal = ctx.mcpReq.signal;
+      const found = await findRepo(api, args.repo, signal);
+      // sync=false: the PR list is read from the DB; the default would write to it.
+      const prId = await findPullId(api, found, args.pr, { sync: false, signal });
+      const blast = await api.get(`/pulls/${encodeURIComponent(prId)}/blast`, ApiBlastRadius, signal);
+      const changed = blast.changed_symbols.slice(0, 50);
+      return json(
+        fitResult(blast.downstream, (downstream) => ({
+          repo: found.full_name,
+          pr: args.pr,
+          changed_symbols: changed.map((s) => ({
+            name: truncate(s.name, 100),
+            file: truncate(s.file, 200),
+            kind: truncate(s.kind, 50),
+          })),
+          downstream: downstream.map((d) => ({
+            symbol: truncate(d.symbol, 100),
+            callers: d.callers.map((c) => ({ name: truncate(c.name, 100), file: truncate(c.file, 200), line: c.line })),
+            endpoints_affected: d.endpoints_affected.map((e) => truncate(e, 200)),
+            crons_affected: d.crons_affected.map((c) => truncate(c, 200)),
+          })),
+          summary: truncate(blast.summary, 300),
+          ...(blast.indexed_sha ? { indexed_sha: truncate(blast.indexed_sha, 64) } : {}),
+          ...(blast.degraded ? { degraded: true, reason: truncate(blast.reason ?? 'unknown', 50) } : {}),
+          next_step:
+            blast.changed_symbols.length === 0
+              ? 'No changed symbols found. Open the PR once in the DevDigest web UI so its files are imported; if it was opened already, resync the repo there so it is cloned and indexed. Then call get_blast_radius again.'
+              : [
+                  blast.degraded &&
+                    `The index could not answer fully (${truncate(blast.reason ?? 'unknown', 50)}); results may be incomplete. Resync the repo in the DevDigest web UI, then call get_blast_radius again.`,
+                  changed.length < blast.changed_symbols.length &&
+                    `Listing ${changed.length} of ${blast.changed_symbols.length} changed symbols; see the full list in the DevDigest web UI.`,
+                  downstream.length < blast.downstream.length &&
+                    `Showing ${downstream.length} of ${blast.downstream.length} changed symbols with callers; the rest were cut to fit the size limit.`,
+                ]
+                  .filter(Boolean)
+                  .join(' ') || null,
+        })),
+      );
+    },
   );
 
   return server;
