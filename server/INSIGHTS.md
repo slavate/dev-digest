@@ -14,6 +14,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## What Doesn't Work
 
+- 2026-12-07 — `POST /repos/:id/refresh` does not advance the clone: it enqueues `clone`, which on an existing clone only runs a bare `fetch` (no reset), so the working tree and the repo-intel index stay on the old commit, and Project Context cannot list docs merged to `main` since then (index stayed at 9827da5 after refresh; resync moved it to 1bb335b) — `modules/repos/service.ts` `refresh`, `adapters/git/simple-git.ts` `clone` vs `sync` — use `POST /repos/:id/resync` (fetch + `reset --hard` + reindex) before demos or tests that need the latest default branch.
+
 - 2026-12-04 — A "returns 404" test for a new route passes before the route exists, because Fastify answers 404 for unknown paths — `test/reviews.it.test.ts` `GET /runs/:id` — assert `error.code` (`not_found`) and the message, so the test can fail first.
 
 ## Codebase Patterns
