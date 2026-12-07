@@ -1,3 +1,4 @@
+import picomatch from 'picomatch';
 import type { ContextCategory } from '@devdigest/shared';
 import { DOC_TOKEN_CAP, EXCLUDED_SEGMENTS, SEARCH_ROOT_GLOBS, TRUNCATED_MARKER } from './constants.js';
 
@@ -5,31 +6,9 @@ export function isExcluded(path: string): boolean {
   return path.split('/').some((s) => EXCLUDED_SEGMENTS.has(s));
 }
 
-/**
- * Glob to an anchored, case-sensitive RegExp; `**\/` matches zero or more folders.
- * shortcut: supports only {a,b}, **, * — upgrade to a glob lib if roots ever get richer syntax
- */
-function globToRegExp(glob: string): RegExp {
-  let re = '';
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob.charAt(i);
-    if (glob.startsWith('**/', i)) {
-      re += '(?:.*/)?';
-      i += 2;
-    } else if (c === '*') re += '[^/]*';
-    else if (c === '{') re += '(?:';
-    else if (c === '}') re += ')';
-    else if (c === ',') re += '|';
-    else re += c.replace(/[.+?^$()|[\]\\]/g, '\\$&');
-  }
-  return new RegExp(`^${re}$`);
-}
-
-const SEARCH_ROOTS = SEARCH_ROOT_GLOBS.map(globToRegExp);
-
-/** True when `path` matches a search-root glob (git pathspec has no braces, so this runs in JS). */
-export function matchesSearchRoot(path: string): boolean {
-  return SEARCH_ROOTS.some((re) => re.test(path));
+/** True when `path` matches one of `globs` (default: the server search roots). */
+export function matchesSearchRoot(path: string, globs: readonly string[] = SEARCH_ROOT_GLOBS): boolean {
+  return picomatch.isMatch(path, [...globs]);
 }
 
 /** An `insights` dir wins; else the first `specs`/`docs` dir; else `other`. */

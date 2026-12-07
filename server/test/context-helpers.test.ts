@@ -3,6 +3,11 @@ import { capDoc, categoryOf, cleanText, isExcluded, matchesSearchRoot } from '..
 import { DOC_TOKEN_CAP, TRUNCATED_MARKER } from '../src/modules/context/constants.js';
 
 describe('context helpers', () => {
+  it('matchesSearchRoot uses per-repo globs when given', () => {
+    expect(matchesSearchRoot('adr/0001-db.md', ['adr/*.md'])).toBe(true);
+    expect(matchesSearchRoot('specs/a.md', ['adr/*.md'])).toBe(false);
+  });
+
   it('AC-1: matchesSearchRoot accepts docs under specs/docs/insights at any depth', () => {
     for (const p of [
       'specs/a.md',

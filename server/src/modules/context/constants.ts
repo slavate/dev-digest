@@ -9,11 +9,11 @@ export const EXCLUDED_SEGMENTS: ReadonlySet<string> = new Set([
   'coverage',
 ]);
 
-/** Search roots: only tracked `.md` files matching one of these are offered. Server-side constant; changing the roots is a code change. */
+/** Search roots: only tracked `.md` files matching one of these are offered. Default for repos without `repos.context_globs`. */
 export const SEARCH_ROOT_GLOBS: readonly string[] = ['**/{specs,docs,insights}/**/*.md'];
 
 /** Per-doc cap injected into a prompt, in tokens (SPEC-01 OQ-1). */
-export const DOC_TOKEN_CAP = 12_500;
+export const DOC_TOKEN_CAP = 50_000;
 
 /** Truncation marker appended to a doc cut at the cap. */
 export const TRUNCATED_MARKER = '\n…[truncated]';

@@ -158,12 +158,12 @@ export class ContextService {
   /** Tracked `.md` paths under the search roots, minus excluded dirs, sorted. Empty without a clone. */
   private async trackedPaths(repo: RepoForContext): Promise<string[]> {
     if (!repo.clonePath) return [];
-    return this.listing(refOf(repo));
+    return this.listing(refOf(repo), repo.contextGlobs ?? undefined);
   }
 
-  private async listing(ref: RepoRef): Promise<string[]> {
+  private async listing(ref: RepoRef, globs?: readonly string[]): Promise<string[]> {
     const all = await this.container.git.listTracked(ref, '*.md');
-    return all.filter((p) => matchesSearchRoot(p) && !isExcluded(p)).sort();
+    return all.filter((p) => matchesSearchRoot(p, globs) && !isExcluded(p)).sort();
   }
 
   private async mergedForAgent(agentId: string, repoId: string): Promise<Merged> {
