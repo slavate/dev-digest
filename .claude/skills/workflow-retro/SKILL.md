@@ -41,7 +41,7 @@ In both modes, cost is at list prices: an API-equivalent figure, not the bill. W
 
 ## Step 2: Read
 - `docs/retro/ledger/*.md` (newest first): earlier lessons, and proposals still `open` or `accepted`. Did the accepted ones help this run?
-- The spec and plan headers if `SPEC-NN` was given (`specs/*`, `sdd/SPEC-NN/plan.md`), and the plan-verifier report. Its gaps are the hardest evidence of a miss.
+- The spec and plan headers if `SPEC-NN` was given (`specs/*` and its `<spec>.plan.md`), and the plan-verifier report. Its gaps are the hardest evidence of a miss.
 - `.claude/agents/<name>.md` or the skill file only for what you are about to propose changing.
 
 ## Step 3: Analyse

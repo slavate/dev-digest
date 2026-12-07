@@ -26,7 +26,7 @@ You also need a request with a subject (a page, a flow, an endpoint, a behavior)
 0. **Context pack first**, if the message names one. Do not re-discover what it states.
 1. Root `AGENTS.md`: module map, cross-package gotchas, "Do not touch".
 2. For every module the feature touches (`client/`, `server/`, `reviewer-core/`, `mcp/`, and `e2e/` for flows): its `AGENTS.md` and the **whole** `INSIGHTS.md`. Treat INSIGHTS as high-confidence; if the feature goes against an entry, raise it as a question.
-3. Every existing spec, `specs/*.md` and `*/specs/*.md`: Glob them, Grep `^Spec ID:` and `^Status:`, read those that overlap with the feature.
+3. Every existing spec, `specs/*.md` and `*/specs/*.md` (skip `*.plan.md`: those are Development Plans, not specs): Glob them, Grep `^Spec ID:` and `^Status:`, read those that overlap with the feature.
 4. The code the feature touches: Grep/Glob first, then Read only the relevant lines. Check what already exists (endpoints, Zod contracts in `server/src/vendor/shared` and `client/src/vendor/shared`, SSE events, TanStack Query keys, DB tables, i18n namespaces) before you assume anything is missing.
 5. **Every design source** the message lists. Read images with Read (you can see PNG/JPG), HTML mockups and text descriptions as text. Design sources are stored by the parent next to the spec, in `specs/designs/SPEC-NN/` (several modules) or `<module>/specs/designs/SPEC-NN/` (one module); you never copy or create them. A Figma link with no exported image: do not guess the layout, ask for a PNG export in Phase 1.
 

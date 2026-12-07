@@ -16,10 +16,11 @@ Not part of this skill (run them by hand): `spec-creator`, `implementation-plann
 
 `$ARGUMENTS` = a plan reference, then optional extra input.
 
-- `SPEC-NN` → plan at `$(git rev-parse --git-common-dir)/sdd/SPEC-NN/plan.md`. A path → that file. Missing → stop: "save the implementation-planner's Development Plan there first".
+- `SPEC-NN` → the plan is committed next to its spec: `<spec path without .md>.plan.md` (find the spec with `git grep -l 'Spec ID: SPEC-NN' -- 'specs/*.md' '*/specs/*.md'`). A path → that file. Missing → stop: "commit the implementation-planner's Development Plan next to the spec as `<spec>.plan.md` first".
+- The plan must be committed (`git status --porcelain <plan>` is empty); otherwise stop: "commit the plan first, before the code it drives".
 - The plan must be a `# Development Plan` with tasks. If its `**Spec:**` line names a spec, that spec's `Status:` must be `approved`; otherwise stop.
 - Everything after the reference is **Extra** (requirements text, design file paths). Pass it verbatim to every implementer and plan-verifier run under `## Extra`.
-- `DIR` = the plan's folder. Every report below is saved there with the Write tool (the reviewers have no Write). Check `DIR` for reports from an earlier run (`impl-*.md`, `arch-*.md`); if present, ask the user whether to continue from the last one or start over.
+- `DIR` = `$(git rev-parse --git-common-dir)/sdd/SPEC-NN/` (for a plan without a spec: `sdd/<plan file name>/`). Reports are scratch hand-offs, so they stay out of the repo there. Every report below is saved there with the Write tool (the reviewers have no Write). Check `DIR` for reports from an earlier run (`impl-*.md`, `arch-*.md`); if present, ask the user whether to continue from the last one or start over.
 - `BASE` = `git merge-base HEAD origin/main`. Pass it to every reviewer, so all iterations review the same range.
 
 ## Step 1: Implement
