@@ -21,12 +21,16 @@ Your job is the review itself. Leave diff collection, line mapping, verdict and 
    Show the user a short table (skill → number of files) and list every `unmapped_skills` and `warnings` entry. Don't skip any of them.
 2. **Read context.** Read `<module>/INSIGHTS.md` for every module the diff touches (`server`, `client`, `reviewer-core`, `e2e`). Pass the relevant entries to the reviewers, so they don't flag decisions the team made on purpose.
 3. **Checks.** Run `prsr checks`. It runs the typecheck and unit tests that CI runs for the touched packages and stores the results. A failing check fails the review on its own. If one fails only because `node_modules` is missing, tell the user which package to install. Don't install it yourself.
-4. **Review.** Launch one `general-purpose` subagent per `plan` entry, all in parallel. If an entry has more than 25 files, split it into batches of 25. Use the reviewer prompt below.
+4. **Review.** Launch one `general-purpose` subagent per `plan` entry, all in parallel, each with `model: "sonnet"`. If an entry has more than 25 files, split it into batches of 25. Use the reviewer prompt below. To save tokens, write the shared part of the prompt to one file and pass each reviewer only its batch and output path.
 5. **Verify CRITICALs.** For each CRITICAL finding, launch a fresh subagent. Give it only the finding, the file and the diff, not the first reviewer's reasoning. Ask it: *"Is this a real defect that will happen on a reachable path? Answer CONFIRMED or REJECTED with one sentence of evidence."* Set `"verified": true` or `false` on the finding. Keep rejected findings in the list; the script does not let them block.
-6. **Record.** Put **every** finding the subagents returned into one file: `{"findings": [...]}` at `$(git rev-parse --absolute-git-dir)/pr-self-review.findings.json`. The file lives in the git dir because a file in the tree would change the diff. Then run `prsr record <that file>`. Do not drop, merge away or downgrade findings. The script marks findings outside the changed lines and waived lines as non-blocking by itself.
+6. **Record.** Put **every** finding the subagents returned into one file: `{"findings": [...]}` at `$(git rev-parse --absolute-git-dir)/pr-self-review.findings.json`. The file lives in the git dir because a file in the tree would change the diff. Then run `prsr record <that file>` (with `--since-record` when you collected with it). Do not drop, merge away or downgrade findings. The script marks findings outside the changed lines and waived lines as non-blocking by itself.
 7. **Report.** Print the summary that `record` produced.
    - **FAIL:** say plainly that `gh pr create` / `gh pr merge` stay blocked until the blocking items are fixed and the review is re-run. Offer to fix them, but don't fix anything unless asked.
    - **PASS:** offer the summary as the "Self-review" section of the PR body.
+
+## Re-review after fixes
+
+When you fix findings after a recorded review, don't re-run every reviewer. Run `prsr collect --since-record`: it plans only the files whose content changed since the last `record` (`unchanged_since_record` counts the rest). Do Steps 3–6 for that plan, then run `prsr record <file> --since-record`. The script carries the earlier findings of unchanged files over by itself, so never copy or edit old findings by hand. An unchanged file is not re-reviewed even when something it depends on changed: if the fixes were broad, run a full review instead.
 
 ## Reviewer subagent prompt
 

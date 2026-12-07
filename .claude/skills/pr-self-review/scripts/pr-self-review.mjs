@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PR self-review helper. Commands: collect | checks [--full] | record <findings.json> | check | hook
+// PR self-review helper. Commands: collect [--since-record] | checks [--full] | record <findings.json> [--since-record] | check | hook
 // State lives in the git dir, so it never becomes part of the diff it describes.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -160,10 +160,33 @@ function probeEnv() {
   };
 }
 
-function collect() {
-  repo();
+const reviewable = (s) => [...s.changed.keys()].filter((p) => !IGNORED.some((re) => re.test(p)) && existsSync(p)).sort();
+
+/** Git blob hash per path: a file whose hash matches the last record was already reviewed as it is now. */
+function blobHashes(paths) {
+  if (!paths.length) return {};
+  const h = git(['hash-object', '--', ...paths]).trim().split('\n');
+  return Object.fromEntries(paths.map((p, i) => [p, h[i]]));
+}
+
+/** The last recorded verdict, if it carries file hashes (older verdicts do not). */
+function lastVerdict(r) {
+  try {
+    const v = JSON.parse(readFileSync(r.verdictPath, 'utf8'));
+    return v.file_hashes ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function collect(since) {
+  const r = repo();
   const s = snapshot();
-  const files = [...s.changed.keys()].filter((p) => !IGNORED.some((re) => re.test(p)) && existsSync(p)).sort();
+  const all = reviewable(s);
+  const prev = since ? lastVerdict(r) : null;
+  const hashes = prev ? blobHashes(all) : {};
+  // shortcut: an unchanged file is not re-reviewed even when a file it depends on changed; run a full review before the final PR if the fixes were broad.
+  const files = prev ? all.filter((p) => prev.file_hashes[p] !== hashes[p]) : all;
   const installed = existsSync(SKILLS_DIR)
     ? readdirSync(SKILLS_DIR).filter((d) => existsSync(join(SKILLS_DIR, d, 'SKILL.md')))
     : [];
@@ -182,6 +205,7 @@ function collect() {
   }
 
   const warnings = [];
+  if (since && !prev) warnings.push('--since-record: no earlier verdict with file hashes, so this plan is a full review');
   for (const p of s.allPaths) {
     const [from, to] = p.startsWith(SHARED[0]) ? SHARED : p.startsWith(SHARED[1]) ? [...SHARED].reverse() : [];
     if (!from) continue;
@@ -199,6 +223,7 @@ function collect() {
         head: s.head,
         diff_hash: s.diffHash,
         files,
+        ...(prev ? { unchanged_since_record: all.length - files.length } : {}),
         plan,
         unmapped_skills: installed.filter((d) => !SKILL_MAP[d] && !SKIP_SKILLS.has(d)),
         missing_skills: Object.keys(SKILL_MAP).filter((k) => !installed.includes(k)),
@@ -290,25 +315,45 @@ function summary(verdict, checks, findings) {
   ].join('\n');
 }
 
-function record(file) {
-  if (!file) die('usage: pr-self-review.mjs record <findings.json>');
+function record(file, since) {
+  if (!file) die('usage: pr-self-review.mjs record <findings.json> [--since-record]');
   const input = JSON.parse(readFileSync(file, 'utf8'));
   const r = repo();
   const s = snapshot();
   const checks = existsSync(r.checksPath) ? JSON.parse(readFileSync(r.checksPath, 'utf8')) : null;
   if (checks?.diff_hash !== s.diffHash) die('Checks are missing or stale for the current changes. Run `checks` first.');
-  const findings = (input.findings ?? []).map(validate).map((f) => annotate(f, s));
+  const hashes = blobHashes(reviewable(s));
+  const prev = since ? lastVerdict(r) : null;
+  if (since && !prev) die('--since-record: no earlier verdict with file hashes. Run a full review.');
+  // Earlier findings on files whose content did not change are kept as they were; files that changed were re-reviewed.
+  const carried = prev
+    ? prev.findings
+        .filter((f) => prev.file_hashes[f.file] === hashes[f.file])
+        .map(({ outside_diff, waived, blocking, ...f }) => f)
+    : [];
+  const findings = [...(input.findings ?? []).map(validate), ...carried].map((f) => annotate(f, s));
   const failed = checks.results.filter((c) => !c.ok);
   const verdict = failed.length || findings.some((f) => f.blocking) ? 'FAIL' : 'PASS';
   writeFileSync(
     r.verdictPath,
     JSON.stringify(
-      { verdict, diff_hash: s.diffHash, base: s.base, head: s.head, ts: new Date().toISOString(), checks: checks.results, findings },
+      {
+        verdict,
+        diff_hash: s.diffHash,
+        base: s.base,
+        head: s.head,
+        ts: new Date().toISOString(),
+        checks: checks.results,
+        file_hashes: hashes,
+        carried_over: carried.length,
+        findings,
+      },
       null,
       2,
     ),
   );
   console.log(summary(verdict, checks.results, findings));
+  if (prev) console.log(`\n${carried.length} finding(s) carried over from the previous review of unchanged files.`);
 }
 
 function check() {
@@ -347,8 +392,17 @@ function hook() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [command, arg] = process.argv.slice(2);
-  const commands = { collect, checks: () => runChecks(arg === '--full'), record: () => record(arg), check, hook };
-  if (!commands[command]) die('usage: pr-self-review.mjs collect | checks [--full] | record <findings.json> | check | hook');
+  const [command, arg, ...rest] = process.argv.slice(2);
+  const since = [arg, ...rest].includes('--since-record');
+  const commands = {
+    collect: () => collect(since),
+    checks: () => runChecks(arg === '--full'),
+    record: () => record(arg, since),
+    check,
+    hook,
+  };
+  if (!commands[command]) {
+    die('usage: pr-self-review.mjs collect [--since-record] | checks [--full] | record <findings.json> [--since-record] | check | hook');
+  }
   commands[command]();
 }
