@@ -120,6 +120,29 @@ test('critical outside the diff, waived or rejected by verification does not blo
   assert.equal(r.run(['hook'], hookInput('gh pr merge 3 --squash')).status, 0);
 });
 
+test('--since-record plans only files changed since the last record and carries findings of unchanged files', () => {
+  const r = repo();
+  assert.match(r.run(['collect', '--since-record']).stdout, /no earlier verdict/);
+  r.put('lib/a.ts', 'export const a = 2;\n');
+  r.put('lib/b.ts', 'export const b = 1;\n');
+  review(r, [
+    { skill: 'typescript-expert', file: 'lib/a.ts', line: 1, severity: 'WARNING', title: 'kept' },
+    { skill: 'typescript-expert', file: 'lib/b.ts', line: 1, severity: 'WARNING', title: 'fixed' },
+  ]);
+  r.put('lib/b.ts', 'export const b = 2;\n');
+  r.commit();
+  const out = JSON.parse(r.run(['collect', '--since-record']).stdout);
+  assert.deepEqual(out.plan.find((p) => p.skill === 'typescript-expert')?.files.map((f) => f.path), ['lib/b.ts']);
+  assert.equal(out.unchanged_since_record, 1);
+  assert.equal(r.run(['checks']).status, 0);
+  r.put('.git/findings.json', JSON.stringify({ findings: [] }));
+  const res = r.run(['record', '.git/findings.json', '--since-record']);
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /1 finding\(s\) carried over/);
+  assert.match(res.stdout, /kept/);
+  assert.doesNotMatch(res.stdout, /fixed/);
+});
+
 test('a PASS goes stale when the changes move after the review', () => {
   const r = repo();
   r.put('lib/a.ts', 'export const a = 2;\n');
