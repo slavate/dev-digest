@@ -7,6 +7,7 @@ export interface RepoForContext {
   owner: string;
   name: string;
   clonePath: string | null;
+  contextGlobs: string[] | null;
 }
 
 export type ContextOwner = { kind: 'agent' | 'skill'; id: string };
@@ -22,6 +23,7 @@ export class ContextRepository {
         owner: t.repos.owner,
         name: t.repos.name,
         clonePath: t.repos.clonePath,
+        contextGlobs: t.repos.contextGlobs,
       })
       .from(t.repos)
       .where(and(eq(t.repos.workspaceId, workspaceId), eq(t.repos.id, repoId)));
