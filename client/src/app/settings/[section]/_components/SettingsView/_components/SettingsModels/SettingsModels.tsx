@@ -37,11 +37,12 @@ export function SettingsModels() {
       <SectionTitle title={t("models.title")} body={t("models.body")} />
 
       {FEATURE_MODELS.map((f) => {
-        const current = chosen[f.id]?.model ?? f.defaultModel;
-        const isDefault = !chosen[f.id];
+        const current = chosen[f.id]?.model ?? f.defaultModel ?? "";
+        const isDefault = !chosen[f.id] && !!f.defaultModel;
+        const notSelected = !current;
         // Ensure the current value is selectable even if it isn't in the live
         // OpenRouter list (e.g. an OpenAI registry default, or an empty list).
-        const options = baseOptions.some((o) => (typeof o === "string" ? o : o.value) === current)
+        const options = !current || baseOptions.some((o) => (typeof o === "string" ? o : o.value) === current)
           ? baseOptions
           : [current, ...baseOptions];
         return (
@@ -51,6 +52,7 @@ export function SettingsModels() {
                 <>
                   {f.label}
                   {isDefault && <span style={s.defaultTag}>{t("models.usingDefault")}</span>}
+                  {notSelected && <span style={s.defaultTag}>{t("models.notSelected")}</span>}
                 </>
               }
               hint={f.description}

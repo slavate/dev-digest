@@ -51,9 +51,13 @@ d('Settings: feature models + secrets status (Testcontainers pg)', () => {
       model: 'z-ai/glm-4.7-flash',
     });
     // An unset feature still resolves to its own registry default.
-    expect(await resolveFeatureModel(app.container, workspaceId, 'risk_brief')).toEqual({
+    expect(await resolveFeatureModel(app.container, workspaceId, 'conformance')).toEqual({
       provider: 'openai',
       model: 'gpt-4.1',
+    });
+    // Risk Brief has no default: unset means a configuration error.
+    await expect(resolveFeatureModel(app.container, workspaceId, 'risk_brief')).rejects.toMatchObject({
+      code: 'config_error',
     });
 
     await app.close();

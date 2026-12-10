@@ -70,13 +70,23 @@ export default function PRDetailPage() {
 
   const tab = search.get("tab") ?? "overview";
   const traceRunId = search.get("trace");
-  const setParam = (key: string, val: string | null) => {
+  // One router.replace for several keys (null removes a key).
+  const setParams = (updates: Record<string, string | null>) => {
     const sp = new URLSearchParams(search.toString());
-    if (val == null) sp.delete(key);
-    else sp.set(key, val);
+    for (const [key, val] of Object.entries(updates)) {
+      if (val == null) sp.delete(key);
+      else sp.set(key, val);
+    }
     router.replace(`/repos/${repoId}/pulls/${number}${sp.toString() ? `?${sp.toString()}` : ""}`);
   };
+  const setParam = (key: string, val: string | null) => setParams({ [key]: val });
   const setTab = (t: string) => setParam("tab", t);
+  // Diff focus from the URL: the file only if it is a changed file, the line only if a positive integer (EC-13).
+  const fileParam = search.get("file");
+  const lineParam = search.get("line");
+  const focusFile = fileParam && pr?.files.some((f) => f.path === fileParam) ? fileParam : null;
+  const focusLine = lineParam && /^[1-9]\d{0,8}$/.test(lineParam) ? Number(lineParam) : null;
+  const diffFocus = focusFile ? { file: focusFile, ...(focusLine ? { line: focusLine } : {}) } : undefined;
 
   // Reviews come newest-first; each is its own run (grouped into accordions).
   const runs = reviews ?? [];
@@ -145,7 +155,19 @@ export default function PRDetailPage() {
       />
 
       <div style={{ padding: "24px 32px 44px", display: "flex", flexDirection: "column", gap: 24, maxWidth: 1080, margin: "0 auto" }}>
-        {tab === "overview" && <OverviewTab prId={prId} prBody={pr.body} repoId={repoId} repoFullName={repoFullName} headSha={pr.head_sha} />}
+        {tab === "overview" && (
+          <OverviewTab
+            prId={prId}
+            prBody={pr.body}
+            repoId={repoId}
+            repoFullName={repoFullName}
+            headSha={pr.head_sha}
+            reviews={runs}
+            filePaths={pr.files.map((f) => f.path)}
+            onOpenFile={(file, line) => setParams({ tab: "diff", file, line: line ? String(line) : null })}
+            onOpenAgentRuns={() => setTab("findings")}
+          />
+        )}
 
         {tab === "findings" && (
           <FindingsTab
@@ -180,6 +202,8 @@ export default function PRDetailPage() {
             canComment={pr.status === "open"}
             repoFullName={repoFullName}
             headSha={pr.head_sha}
+            {...(diffFocus ? { focus: diffFocus } : {})}
+            onBackToBrief={() => setParams({ tab: "overview", file: null, line: null })}
           />
         )}
       </div>

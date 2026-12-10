@@ -124,6 +124,18 @@ export class ContextService {
     return { sha, docs };
   }
 
+  /** Every doc attached in the repo (any agent or skill), each path once, A→Z. Never throws on a bad doc. */
+  async resolveForRepo(
+    workspaceId: string,
+    repo: { id: string; owner: string; name: string },
+  ): Promise<ResolvedDoc[]> {
+    const paths = [...new Set((await this.repo.listRepoAttachments(workspaceId, repo.id)).map((r) => r.path))].sort();
+    if (paths.length === 0) return [];
+    const ref = refOf(repo);
+    const listed = new Set(await this.listing(ref).catch(() => []));
+    return this.readDocs(ref, paths, listed);
+  }
+
   /** Agents (any `enabled` flag) whose merged set includes `path`. */
   async usedByCount(workspaceId: string, repoId: string, path: string): Promise<number> {
     const rows = await this.repo.listRepoAttachments(workspaceId, repoId);

@@ -17,6 +17,7 @@ import {
   type DiffCommentApi,
 } from "../comments";
 import type { FileAnnotations, LineAnnotation } from "../annotations";
+import { FOCUS_HIGHLIGHT_MS, type DiffFocus } from "../focus";
 import { s, chevronFor } from "../styles";
 import { CodeLine } from "../CodeLine";
 import { OutdatedComments } from "../OutdatedComments";
@@ -46,16 +47,37 @@ export function FileCard({
   file,
   commenting,
   annotations,
+  focus,
 }: {
   file: PrFile;
   commenting?: DiffCommentApi;
   annotations?: FileAnnotations;
+  /** Set when this file is the navigation target: starts open, scrolls into view. */
+  focus?: DiffFocus;
 }) {
   const t = useTranslations("shell");
   const [open, setOpen] = React.useState(
-    (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
+    !!focus || (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
+
+  // Scroll target: the focused line when it is rendered in the patch, else the file header (refs, no selectors).
+  const headerRef = React.useRef<HTMLDivElement>(null);
+  const lineRef = React.useRef<HTMLDivElement>(null);
+  const focusFile = focus?.file;
+  const focusLine = focus?.line;
+  const focusIdx = focusLine ? lines.findIndex((ln) => ln.kind !== "hunk" && ln.newNo === focusLine) : -1;
+  const [highlight, setHighlight] = React.useState(false);
+  // Runs on every mount: the Smart Diff swap remounts the cards, so the scroll repeats there.
+  React.useEffect(() => {
+    if (!focusFile) return;
+    const target = lineRef.current ?? headerRef.current;
+    target?.scrollIntoView?.({ block: "center" }); // jsdom has no scrollIntoView
+    if (!lineRef.current) return;
+    setHighlight(true);
+    const timer = setTimeout(() => setHighlight(false), FOCUS_HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [focusFile, focusLine]);
 
   // Group this file's comments into threads, then split into ones we can anchor
   // to a rendered line vs. "outdated" (GitHub dropped the line / it's not here).
@@ -79,7 +101,7 @@ export function FileCard({
 
   return (
     <div style={s.fileCard}>
-      <div onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
+      <div ref={headerRef} onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />
         <span className="mono" style={s.filePath}>
@@ -119,6 +141,7 @@ export function FileCard({
                 threads={threadsForLine(ln, matched)}
                 commenting={commenting}
                 annotation={annotationForLine(ln, annotations)}
+                {...(i === focusIdx ? { focusRef: lineRef, highlight } : {})}
               />
             ))
           )}

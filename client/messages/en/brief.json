@@ -15,5 +15,67 @@
     "blame": "blame",
     "noHistory": "No history available for this line.",
     "noCommits": "No commits found for this line."
-  }
+  },
+  "title": "PR Brief",
+  "generate": {
+    "title": "No brief yet",
+    "body": "Generate a short summary, the risk areas and the lines to read first. One model call over what DevDigest already knows about this PR.",
+    "button": "Generate brief",
+    "generating": "Generating…",
+    "needModel": "Choose a model for Risk Brief to generate a brief.",
+    "chooseModel": "Open Settings → Models"
+  },
+  "refresh": {
+    "label": "Refresh brief",
+    "refreshing": "Refreshing…",
+    "generated": "Generated {time} · {model}",
+    "needModel": "Choose a model for Risk Brief to refresh.",
+    "chooseModel": "Open Settings → Models"
+  },
+  "outdated": "Outdated — generated for {sha}",
+  "cost": "{cost} {tokensIn}→{tokensOut}",
+  "noCost": "—",
+  "findings": "{count, plural, one {# finding} other {# findings}} · {blockers, plural, one {# blocker} other {# blockers}}",
+  "reviewInfo": {
+    "label": "About these numbers",
+    "body": "From the newest review by {agent}, {time}.",
+    "link": "Open Agent runs"
+  },
+  "verdict": {
+    "approve": "Approve",
+    "comment": "Comment",
+    "request_changes": "Request changes"
+  },
+  "missingLine": "Generated without: {inputs}.",
+  "missing": {
+    "intent": "intent",
+    "blast": "blast radius",
+    "diff": "part of the diff",
+    "description": "description",
+    "specs": "specs",
+    "findings": "findings"
+  },
+  "specsCutLine": "Specs shortened to fit the limit: {docs}.",
+  "severity": {
+    "high": "High severity",
+    "medium": "Medium severity",
+    "low": "Low severity"
+  },
+  "risk": {
+    "expand": "Show explanation",
+    "collapse": "Hide explanation",
+    "openOnGithub": "Open {path} on GitHub"
+  },
+  "focus": {
+    "title": "Review focus — read these first",
+    "empty": "No specific lines to start from.",
+    "open": "Open {file} at line {line}"
+  },
+  "backToBrief": "Back to brief",
+  "errors": {
+    "load": "Could not load the brief.",
+    "generate": "Could not generate the brief.",
+    "retry": "Retry"
+  },
+  "score": "PR SCORE"
 }

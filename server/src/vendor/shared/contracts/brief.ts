@@ -142,10 +142,42 @@ export const SmartDiff = z.object({
 export type SmartDiff = z.infer<typeof SmartDiff>;
 
 // ---- Composed PR Brief (pr_brief.json) ----
+/** A place the reviewer should start reading: a changed file and a new-side line, with the reason. */
+export const ReviewFocusItem = z.object({
+  file: z.string(),
+  line: z.number().int(),
+  reason: z.string(),
+});
+export type ReviewFocusItem = z.infer<typeof ReviewFocusItem>;
+
+/** A fact the brief was generated without (AC-7). */
+export const BriefInput = z.enum(['intent', 'blast', 'diff', 'description', 'specs', 'findings']);
+export type BriefInput = z.infer<typeof BriefInput>;
+
+/** `intent` / `blast` are null when that fact was unavailable at generation time. */
 export const PrBrief = z.object({
-  intent: Intent,
-  blast: BlastRadius,
+  summary: z.string(),
+  intent: Intent.nullable(),
+  blast: BlastRadius.nullable(),
   risks: Risks,
-  history: PrHistory,
+  review_focus: z.array(ReviewFocusItem),
+  history: PrHistory.optional(),
 });
 export type PrBrief = z.infer<typeof PrBrief>;
+
+/** The stored brief (`pr_brief.json`): the brief plus how and for which commit it was made. */
+export const PrBriefRecord = PrBrief.extend({
+  pr_id: z.string(),
+  head_sha: z.string(),
+  /** ISO string. */
+  generated_at: z.string(),
+  model: z.string(),
+  /** null = unknown (unpriced model). */
+  cost_usd: z.number().nullable(),
+  tokens_in: z.number().int(),
+  tokens_out: z.number().int(),
+  missing: z.array(BriefInput),
+  /** Paths of attached docs that were not sent whole. */
+  specs_cut: z.array(z.string()),
+});
+export type PrBriefRecord = z.infer<typeof PrBriefRecord>;
