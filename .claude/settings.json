@@ -1,4 +1,7 @@
 {
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+  },
   "permissions": {
     "allow": ["Bash(node .claude/skills/pr-self-review/scripts/pr-self-review.mjs checks:*)"]
   }
