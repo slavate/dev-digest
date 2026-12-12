@@ -50,6 +50,8 @@ queries and LLM provider seams.
   belongs in a separate eval harness, not vitest.
 - **Resource cleanup** — every opened resource (DB connection, testcontainer, fake timer, mock) must
   have a matching `afterEach` or `afterAll` cleanup. No leaked state between tests.
+- **Covers header** — every test file starts with a `// Covers:` comment block listing the behaviours
+  the file checks.
 
 ## Anti-patterns (forbidden)
 
