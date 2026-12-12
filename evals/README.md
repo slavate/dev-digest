@@ -368,6 +368,11 @@ export const cases: SkillCase[] = [
 
 `kind`: `quality` (judge) · `grounding` (patternMatch only, must equal 1).
 
+A practice can also be `{ practice, check }`: code settles it and the judge is not asked. Use it for
+anything exact, and leave the judge what only a reader can tell. See `skills/unit-testing/`: `grader.ts`
+runs the tests from the answer and tries injected bugs, `checks.ts` inspects their code. It needs
+`pnpm install` in `server/`.
+
 ### Workflow case (`WorkflowCase`)
 
 Trace-asserted, not judged — a discriminated union routed by `kind`. The folder is organized by

@@ -13,7 +13,8 @@ import { DEFAULT_THRESHOLD } from "../config.js";
 import { skillTask, agentTask, workflowTask } from "../tasks.js";
 import { runClaude, type Result, type RunOptions } from "../runtime/run-claude.js";
 import { patternMatch } from "../scoring/pattern-match.js";
-import { llmJudge, type Verdict } from "../scoring/llm-judge.js";
+import type { Verdict } from "../scoring/llm-judge.js";
+import { scorePractices, type Practice } from "../scoring/practices.js";
 import { logTrace, logVerdict } from "../logging/log.js";
 import { record } from "../records/record.js";
 
@@ -24,8 +25,8 @@ export interface QualityCase {
   name: string;
   kind?: "quality" | "grounding";
   prompt: string;
-  /** Practices the judge scores (quality). Omit for a pure grounding case. */
-  practices?: string[];
+  /** Strings are scored by the judge, CodePractice entries by their own check. Omit for a pure grounding case. */
+  practices?: Practice[];
   /** Substrings that must ALL appear before the judge runs (cheap-tier gate). */
   grounding?: string[];
   /** Judge score gate (default 0.6). */
@@ -99,7 +100,7 @@ function runQualityCases(artifact: string, cases: QualityCase[], task: Task): vo
         // Cheap deterministic tier first — the grounding gate. When it fails the judge is skipped.
         if (c.grounding?.length) grounded = patternMatch(result.text, c.grounding);
         if (c.practices?.length && (grounded === undefined || grounded === 1)) {
-          verdict = await llmJudge(result.text, c.practices);
+          verdict = await scorePractices(result.text, c.practices);
           logVerdict(c.name, verdict);
         }
       } finally {

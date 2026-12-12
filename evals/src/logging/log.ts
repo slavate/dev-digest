@@ -30,12 +30,12 @@ export function logTrace(label: string, result: Result): void {
   console.log(`    ${DIM}text: ${preview}${result.text.length > 300 ? "…" : ""}${RESET}`);
 }
 
-/** Print the judge's per-practice breakdown: score, PASS/FAIL, and the verbatim evidence quote. */
+/** Print the per-practice breakdown, judged or checked by code: score, PASS/FAIL, and the evidence. */
 export function logVerdict(label: string, verdict: Verdict): void {
   if (QUIET) return;
   const pct = Math.round(verdict.score * 100);
   const scoreColor = verdict.score >= 1 ? GREEN : verdict.score > 0 ? YELLOW : RED;
-  console.log(`\n  judge: ${label} — ${scoreColor}${verdict.passed}/${verdict.total} (${pct}%)${RESET}`);
+  console.log(`\n  verdict: ${label} — ${scoreColor}${verdict.passed}/${verdict.total} (${pct}%)${RESET}`);
   for (const r of verdict.results) {
     const mark = r.passed ? `${GREEN}PASS${RESET}` : `${RED}FAIL${RESET}`;
     console.log(`    [${mark}] ${r.practice}`);
