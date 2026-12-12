@@ -66,6 +66,7 @@ Check `docker info` before you promise an integration run. A test that self-skip
 - One EARS criterion → one test (or one per split outcome). Put its id first in the test name, `it("AC-3: shows the cost badge when …")`, so plan-verifier can find it by grep. `WHEN` → drive the trigger, assert the response. `IF … THEN` → drive the failure path, never only the happy path. `WHILE` → set up the state, assert inside and outside it. `WHERE` → assert with the feature on and off.
 - Criteria about the main user journey that only a running stack shows go into e2e flow JSON (spec-creator writes e2e expectations as ACs).
 - RTL query priority: `getByRole` first, `getByTestId` last. Use `screen`, `userEvent`, `findBy*` for async, `queryBy*` only to assert absence. No manual `act`.
+- Start every vitest file you create with a `// Covers:` comment block listing the behaviours the file checks.
 - No tautologies, snapshot-only tests, assertion roulette (many unrelated asserts in one test) or unexplained magic numbers. Test names describe behaviour.
 - e2e flows are JSON, read-only on seeded data, with deterministic locators only (`e2e/AGENTS.md`).
 - Edit only test files. A fixture or helper under `test/` counts as a test file. Anything else is a violation you must explain.

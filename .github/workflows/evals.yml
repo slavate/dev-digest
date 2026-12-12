@@ -1,0 +1,159 @@
+# Harness evals — skills, subagents and the live workflow, on OpenRouter.
+#
+#   changes  — evals/scripts/ci-detect.mjs maps the changed files onto eval suites.
+#   skills   — one matrix entry per changed skill that has evals. Blocks the PR.
+#   agents   — one matrix entry per changed agent that has evals. Blocks the PR.
+#   workflow — live harness (dispatch, skill activation, AGENTS.md). Never blocks.
+#
+# A manual run has no PR to diff against, so it counts every harness file as changed.
+name: evals
+
+on:
+  pull_request:
+    paths:
+      - '.claude/**'
+      - 'AGENTS.md'
+      - 'CLAUDE.md'
+      - 'evals/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      skills: ${{ steps.detect.outputs.skills }}
+      agents: ${{ steps.detect.outputs.agents }}
+      run_workflow: ${{ steps.detect.outputs.run_workflow }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            CHANGED_FILES="$(git diff --name-only "$BASE_SHA...HEAD" -- .claude AGENTS.md CLAUDE.md evals)"
+          else
+            CHANGED_FILES="$(git ls-files .claude AGENTS.md CLAUDE.md evals)"
+          fi
+          export CHANGED_FILES
+          node evals/scripts/ci-detect.mjs
+
+  skills:
+    needs: changes
+    if: needs.changes.outputs.skills != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.changes.outputs.skills) }}
+    defaults:
+      run:
+        working-directory: evals
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            evals/pnpm-lock.yaml
+            server/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      # The unit-testing grader runs the generated tests with the server's vitest.
+      - name: Install server deps
+        working-directory: server
+        run: pnpm install --frozen-lockfile
+
+      - run: pnpm exec vitest run "skills/$NAME/"
+        env:
+          NAME: ${{ matrix.name }}
+          EVAL_BACKEND: openrouter
+          EVAL_MODEL: anthropic/claude-haiku-5.5
+          EVAL_JUDGE_MODEL: anthropic/claude-haiku-5.5
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+
+  agents:
+    needs: changes
+    if: needs.changes.outputs.agents != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.changes.outputs.agents) }}
+    defaults:
+      run:
+        working-directory: evals
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: evals/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm exec vitest run "agents/$NAME/"
+        env:
+          NAME: ${{ matrix.name }}
+          EVAL_BACKEND: openrouter
+          EVAL_MODEL: anthropic/claude-haiku-5.5
+          EVAL_JUDGE_MODEL: anthropic/claude-haiku-5.5
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+
+  workflow:
+    needs: changes
+    if: needs.changes.outputs.run_workflow == 'true'
+    runs-on: ubuntu-latest
+    # Whether a live session dispatches or activates varies run to run: a signal, not a gate.
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: evals
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: evals/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm eval:workflow
+        env:
+          EVAL_BACKEND: openrouter
+          EVAL_MODEL: anthropic/claude-haiku-5.5
+          EVAL_JUDGE_MODEL: anthropic/claude-haiku-5.5
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

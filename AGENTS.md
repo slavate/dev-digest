@@ -16,6 +16,7 @@ only container; API and web run on the host). Per-package stack → module AGENT
 | `reviewer-core/` | `@devdigest/reviewer-core` | Pure review engine: diff → prompt → LLM → grounded findings | — | npm |
 | `e2e/` | `@devdigest/e2e` | Deterministic browser flows (agent-browser) | — | npm |
 | `mcp/` | `@devdigest/mcp` | Local stdio MCP server: thin proxy over the REST API | — | npm |
+| `evals/` | `@devdigest/evals` | Evals of `.claude/` skills and agents; calls real models | — | pnpm |
 | `docs/agent-prompts/` | — | Canonical reviewer system prompts | | |
 | `specs/` | — | Specs for features that touch several modules (`specs/README.md`) | | |
 | `scripts/` | — | `dev.sh` (full local stack), `e2e.sh` (hermetic e2e) | | |
