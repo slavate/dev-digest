@@ -6,9 +6,10 @@
 
 import ts from "typescript";
 import type { Check, CheckResult } from "../../src/sandbox/types.js";
+import { EVAL_JUDGE_MODEL } from "../../src/config.js";
 import { llmJudge } from "../../src/scoring/llm-judge.js";
 
-const JUDGE_MODEL = "haiku";
+const JUDGE_MODEL = EVAL_JUDGE_MODEL;
 
 const pass = (evidence: string): CheckResult => ({ passed: true, evidence });
 const fail = (evidence: string): CheckResult => ({ passed: false, evidence });
