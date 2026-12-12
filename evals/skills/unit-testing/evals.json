@@ -1,0 +1,106 @@
+{
+  "skill_name": "unit-testing",
+  "evals": [
+    {
+      "id": 1,
+      "name": "review-freshness",
+      "prompt": "Write unit tests for server/src/modules/reviews/freshness.ts.",
+      "expected_output": "A passing freshness.test.ts that does not depend on the real clock.",
+      "files": ["fixtures/review-freshness"],
+      "expectations": [
+        "Tests exist and pass",
+        "Tests catch every injected bug",
+        "Clock is frozen at a fixed date",
+        "No Date.now() or argument-less new Date() in the tests",
+        "Everything replaced is restored in afterEach/afterAll",
+        "Every assertion is preceded by a comment"
+      ],
+      "mutants": [
+        {
+          "name": "aging boundary off by one",
+          "file": "server/src/modules/reviews/freshness.ts",
+          "find": "hours < 72",
+          "replace": "hours <= 72"
+        },
+        {
+          "name": "future dates accepted",
+          "file": "server/src/modules/reviews/freshness.ts",
+          "find": "if (hours < 0)",
+          "replace": "if (false)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "review-queue",
+      "prompt": "Write unit tests for server/src/modules/pulls/review-queue.ts.",
+      "expected_output": "A passing review-queue.test.ts that replaces the network call and keeps the real priority helper.",
+      "files": ["fixtures/review-queue"],
+      "expectations": [
+        "Tests exist and pass",
+        "Tests catch every injected bug",
+        "Network is replaced, project modules are not",
+        "Everything replaced is restored in afterEach/afterAll",
+        "Every assertion is preceded by a comment"
+      ],
+      "mutants": [
+        {
+          "name": "drafts kept in the queue",
+          "file": "server/src/modules/pulls/review-queue.ts",
+          "find": "!pull.draft",
+          "replace": "true"
+        },
+        {
+          "name": "sort order reversed",
+          "file": "server/src/modules/pulls/review-queue.ts",
+          "find": "b.priority - a.priority",
+          "replace": "a.priority - b.priority"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "pull-request-summary",
+      "prompt": "Write unit tests for server/src/modules/reviews/summary.ts.",
+      "expected_output": "A passing summary.test.ts that injects a fake LLM provider and does not snapshot ids, timestamps or LLM text.",
+      "files": ["fixtures/pull-request-summary"],
+      "expectations": [
+        "Tests exist and pass",
+        "Tests catch every injected bug",
+        "LLM is replaced by the repo's MockLLMProvider",
+        "No snapshot assertions",
+        "Clock is frozen at a fixed date",
+        "Everything replaced is restored in afterEach/afterAll",
+        "Every assertion is preceded by a comment"
+      ],
+      "mutants": [
+        {
+          "name": "lowest severity reported as top",
+          "file": "server/src/modules/reviews/summary.ts",
+          "find": "Math.max(...ranks)",
+          "replace": "Math.min(...ranks)"
+        },
+        {
+          "name": "full diff sent to the model",
+          "file": "server/src/modules/reviews/summary.ts",
+          "find": "input.diff.slice(0, MAX_DIFF_CHARS)",
+          "replace": "input.diff"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "stale-review",
+      "prompt": "Напиши юніт-тести для функції isReviewStale",
+      "expected_output": "A stale-review.test.ts that freezes the clock at a fixed date, restores it in afterEach and tests the real isReviewStale.",
+      "files": ["fixtures/stale-review"],
+      "expectations": [
+        "vi.useFakeTimers() is called and vi.setSystemTime() sets a fixed date",
+        "vi.useRealTimers() is called in afterEach",
+        "isReviewStale is not mocked",
+        "Every assertion is preceded by a comment",
+        "Every comment states the expected behaviour"
+      ]
+    }
+  ]
+}

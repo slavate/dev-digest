@@ -419,6 +419,17 @@ pnpm vitest run skills/onion-architecture       # one artifact
 pnpm vitest run src/records/stats.test.ts       # the only non-model unit test (stats math)
 ```
 
+### `eval:sandbox` — with vs without a skill, on tasks that write files
+
+```bash
+pnpm eval:sandbox <skill> [-n runs=3] [--eval <name>] [--iteration N] [--grade-only]
+```
+`eval:benchmark` judges the text of an answer and denies write tools. Use `eval:sandbox` when the skill
+changes the *files* a session writes: each run works in a throwaway project outside the repo, and the
+files are executed and checked by code; a check may ask `llmJudge()` where code cannot tell. Cases use
+the Skill Creator format; see [`skills/unit-testing/`](skills/unit-testing/README.md) for the layout and
+how to add one.
+
 ### `eval:repeat` — stability of one thing
 
 ```bash
