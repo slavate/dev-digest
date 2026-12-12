@@ -72,9 +72,12 @@ expect(review).toMatchObject({ id: expect.any(String), verdict: 'approve' });
 
 ## 6. State the expected behaviour before each assertion
 
-Put a comment with the behavioural contract on the line directly above every `expect` statement. It says
-what must hold, not what the code currently does. Setup goes above the comment, never between it and the
-`expect`. Two adjacent assertions need two comments:
+The line directly above every `expect` statement is a comment with the behavioural contract: what must
+hold, not what the code currently does.
+
+- **Setup, then comment, then `expect`.** Finish the setup first. Even one `const` between the comment and
+  the `expect` breaks the rule: move the comment down.
+- **One comment per `expect`.** Adjacent assertions need a comment each, also when they check the same value.
 
 ```ts
 const email = 'ann@example.com';
@@ -85,5 +88,14 @@ await expect(createUser({ email })).rejects.toThrow();
 expect(await countUsers({ email })).toBe(1);
 ```
 
-If the contract is unclear, do not assert current behaviour. Leave this instead:
+```ts
+// WRONG: the comment is above the setup, not above the assertion
+// an expired token is rejected
+const token = issueToken({ ttlSeconds: 0 });
+expect(verifyToken(token)).toBe(false);
+```
+
+If the contract is unclear, do not assert current behaviour. Leave this with no `expect` under it:
 `// TODO: contract unclear — skipping assertion`.
+
+Before you finish, go through every `expect` in the file and check the line above it.
