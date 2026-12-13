@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
-import { waitForPrRuns } from './helpers/runs.js';
+import { getRunTrace, waitForPrRuns } from './helpers/runs.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
@@ -209,7 +209,7 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
 
     // a run_traces document was written (single doc)
     const runId = body.runs[0].run_id;
-    const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+    const trace = await getRunTrace(app, runId);
     expect(trace.config.model).toBe('gpt-4.1');
     expect(trace.stats.grounding).toBe('1/2 passed');
     expect(trace.log.length).toBeGreaterThan(0);
@@ -239,7 +239,7 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     // MockLLMProvider reports $0.001 per structured call; single file → one call.
     const runs = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/runs` })).json();
     expect(runs[0].cost_usd).toBeCloseTo(0.001, 9);
-    const trace = (await app.inject({ method: 'GET', url: `/runs/${runs[0].run_id}/trace` })).json();
+    const trace = await getRunTrace(app, runs[0].run_id);
     expect(trace.stats.cost_usd).toBeCloseTo(0.001, 9);
     expect(trace.log.some((l: { msg: string }) => l.msg.startsWith('Cost: $0.001000'))).toBe(true);
 
@@ -627,7 +627,7 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
       const res = await app.inject({ method: 'POST', url: `/pulls/${prId}/review`, payload: { agentId } });
       const runId = res.json().runs[0].run_id;
       await waitForPrRuns(pg.handle.db, prId, { expected });
-      const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+      const trace = await getRunTrace(app, runId);
       expect(trace.stats, 'run should have finished and written a trace').toBeDefined();
       return trace as {
         specs_read: string[];

@@ -1,5 +1,7 @@
 import * as t from '../../src/db/schema.js';
 import { eq } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { vi } from 'vitest';
 import type { PgFixture } from './pg.js';
 
 /**
@@ -32,3 +34,11 @@ export async function waitForPrRuns(
     await new Promise((r) => setTimeout(r, 25));
   }
 }
+
+/** The trace of a finished run. It is stored a few ms after the run turns `done`, so a 404 right after `waitForPrRuns` is normal. */
+export const getRunTrace = (app: FastifyInstance, runId: string) =>
+  vi.waitFor(async () => {
+    const res = await app.inject({ method: 'GET', url: `/runs/${runId}/trace` });
+    if (res.statusCode !== 200) throw new Error(`no trace for run ${runId}: ${res.body}`);
+    return res.json();
+  }, { timeout: 5_000, interval: 10 });

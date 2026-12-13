@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import type { Review } from '@devdigest/shared';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
-import { waitForPrRuns } from './helpers/runs.js';
+import { getRunTrace, waitForPrRuns } from './helpers/runs.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
@@ -212,7 +212,7 @@ d('skills (Testcontainers pg)', () => {
     });
     const runId = res.json().runs[0].run_id;
     await waitForPrRuns(pg.handle.db, pr!.id, { expected: 1 });
-    const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+    const trace = await getRunTrace(app, runId);
 
     expect(trace.prompt_assembly.skills).toBe('### first\nrule first\n\n### second\nrule second');
     expect(trace.prompt_assembly.user).toContain('## Skills / rules\n### first');
