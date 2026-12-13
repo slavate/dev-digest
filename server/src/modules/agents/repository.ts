@@ -201,6 +201,25 @@ export class AgentsRepository {
     return rows;
   }
 
+  /** `linkedSkills` of many agents in one query; every id has an entry. */
+  async linkedSkillsOf(agentIds: string[]): Promise<Map<string, LinkedSkillRow[]>> {
+    const out = new Map<string, LinkedSkillRow[]>(agentIds.map((id) => [id, []]));
+    if (agentIds.length === 0) return out;
+    const rows = await this.db
+      .select({
+        agentId: t.agentSkills.agentId,
+        skill: t.skills,
+        order: t.agentSkills.order,
+        enabled: t.agentSkills.enabled,
+      })
+      .from(t.agentSkills)
+      .innerJoin(t.skills, eq(t.agentSkills.skillId, t.skills.id))
+      .where(inArray(t.agentSkills.agentId, agentIds))
+      .orderBy(asc(t.agentSkills.order));
+    for (const { agentId, ...link } of rows) out.get(agentId)?.push(link);
+    return out;
+  }
+
   async skillIdsForAgent(agentId: string): Promise<string[]> {
     const links = await this.linkedSkills(agentId);
     return links.map((l) => l.skill.id);

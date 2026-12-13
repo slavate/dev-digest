@@ -1,5 +1,5 @@
-/* AgentEditor — agent config (model + system prompt) and linked skills. Evals /
-   Stats / CI tabs are placeholders until later milestones. Tab state lives in ?tab=. */
+/* AgentEditor — agent config (model + system prompt) and linked skills. Evals is the
+   eval-pipeline tab; Stats / CI are placeholders until later milestones. Tab state lives in ?tab=. */
 "use client";
 
 import React from "react";
@@ -8,6 +8,7 @@ import { EmptyState, Tabs } from "@devdigest/ui";
 import type { Agent } from "@devdigest/shared";
 import { ConfigTab } from "./_components/ConfigTab";
 import { SkillsTab } from "./_components/SkillsTab";
+import { EvalsTab } from "./_components/EvalsTab/EvalsTab";
 import { ContextTab } from "@/components/context-docs/ContextTab";
 import { TABS } from "./constants";
 import { s } from "./styles";
@@ -28,7 +29,8 @@ export function AgentEditor({ agent, tab, onTab }: { agent: Agent; tab: string; 
         </div>
         {tab === "skills" && <SkillsTab key={agent.id} agent={agent} />}
         {tab === "context" && <ContextTab key={agent.id} owner={{ kind: "agent", id: agent.id }} />}
-        {tab !== "config" && tab !== "skills" && tab !== "context" && current && (
+        {tab === "evals" && <EvalsTab key={agent.id} agent={agent} />}
+        {tab !== "config" && tab !== "skills" && tab !== "context" && tab !== "evals" && current && (
           <EmptyState icon="Clock" title={t("editor.soonTitle", { tab: current.label })} body={t("editor.soonBody")} />
         )}
       </div>

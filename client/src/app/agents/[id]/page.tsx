@@ -23,6 +23,7 @@ const s = {
 
 export default function AgentEditorPage() {
   const t = useTranslations("agents");
+  const te = useTranslations("eval");
   const { id } = useParams<{ id: string }>();
   const search = useSearchParams();
   const router = useRouter();
@@ -38,7 +39,10 @@ export default function AgentEditorPage() {
   };
 
   const remove = () => {
-    if (!agent || !window.confirm(t("editor.deleteConfirm", { name: agent.name }))) return;
+    if (!agent) return;
+    // EC-18: the confirmation says the agent's eval data goes with it.
+    const text = `${t("editor.deleteConfirm", { name: agent.name })}\n\n${te("agentDelete.warning")}`;
+    if (!window.confirm(text)) return;
     del.mutate(agent.id, { onSuccess: () => router.replace("/agents") });
   };
 

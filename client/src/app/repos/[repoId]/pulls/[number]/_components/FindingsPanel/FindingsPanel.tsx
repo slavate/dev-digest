@@ -5,13 +5,16 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Toggle, EmptyState, Icon, SEV } from "@devdigest/ui";
-import type { FindingRecord, Severity } from "@devdigest/shared";
+import type { EvalCaseLink, FindingRecord, Severity } from "@devdigest/shared";
 import { FindingCard } from "../FindingCard";
+import { useEvalCaseLinks } from "../FindingCard/use-eval-case-links";
 import { useFindingAction } from "../../../../../../../lib/hooks/reviews";
 import { countBySeverity, SEVERITIES } from "../../../_components/FindingsSummary";
 import { KEY_TO_ACTION } from "./constants";
 import { visibleFindings } from "./helpers";
 import { s } from "./styles";
+
+const NO_LINKS: EvalCaseLink[] = [];
 
 export function FindingsPanel({
   findings,
@@ -29,6 +32,10 @@ export function FindingsPanel({
   const [hideLow, setHideLow] = React.useState(false);
   const [severity, setSeverity] = React.useState<Severity | null>(null);
   const [focusIdx, setFocusIdx] = React.useState(0);
+
+  // One request per review, shared by every card; the cards never fetch.
+  const reviewIds = React.useMemo(() => [...new Set(findings.map((f) => f.review_id))], [findings]);
+  const linksByReview = useEvalCaseLinks(reviewIds);
 
   // Counts follow the list as shown without the severity filter, so they always match the cards.
   const counts = React.useMemo(
@@ -48,8 +55,11 @@ export function FindingsPanel({
   // j/k navigation + a/d shortcuts on the focused finding (keyboard).
   React.useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
+      // Keys typed in the case editor (a dialog) are not page shortcuts.
+      if (el?.closest?.('[role="dialog"]')) return;
       if (e.key === "j") setFocusIdx((i) => Math.min(i + 1, shown.length - 1));
       else if (e.key === "k") setFocusIdx((i) => Math.max(i - 1, 0));
       else if (KEY_TO_ACTION[e.key] && shown[focusIdx]) {
@@ -109,6 +119,7 @@ export function FindingsPanel({
               pending={action.isPending}
               repoFullName={repoFullName}
               headSha={headSha}
+              evalCase={{ siblings: findings, links: linksByReview.get(f.review_id) ?? NO_LINKS }}
               onAction={(act) => action.mutate({ findingId: f.id, action: act, prId })}
             />
           ))

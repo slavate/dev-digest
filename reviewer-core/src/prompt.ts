@@ -68,6 +68,11 @@ export interface PromptParts {
   /** Attached project docs (untrusted content). */
   specs?: SpecDoc[];
   /**
+   * Already-formatted `## Project context` body, rendered verbatim (eval replay of a
+   * stored trace). Wins over `specs` when non-blank; blank/undefined → `specs` path.
+   */
+  projectContext?: string;
+  /**
    * Repo skeleton / map (T3): top-ranked symbols by signature, token-budgeted.
    * Untrusted (derived from repo code) — delimiter-wrapped. Rendered before
    * `## Project context` so the model sees structure first. Empty/undefined →
@@ -119,7 +124,10 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     parts.memory && parts.memory.length > 0
       ? parts.memory.map((m) => `- ${m}`).join('\n')
       : undefined;
-  const specsBlock = formatProjectContext(parts.specs ?? []);
+  const specsBlock =
+    parts.projectContext && parts.projectContext.trim().length > 0
+      ? parts.projectContext
+      : formatProjectContext(parts.specs ?? []);
 
   const prDescription =
     parts.prDescription && parts.prDescription.trim().length > 0

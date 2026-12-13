@@ -58,6 +58,8 @@ export interface ReviewInput {
   memory?: string[];
   /** Attached project docs (untrusted; delimiter-wrapped downstream). */
   specs?: SpecDoc[];
+  /** Pre-formatted `## Project context` body, rendered verbatim (wins over `specs`). */
+  projectContext?: string;
   /**
    * Optional callers-of-changed-symbols digest (T1.3). Untrusted; rendered
    * before the diff section. Empty/undefined → section omitted.
@@ -134,6 +136,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     skills: input.skills,
     memory: input.memory,
     specs: input.specs,
+    projectContext: input.projectContext,
     callers: input.callers,
     repoMap: input.repoMap,
     prDescription: input.prDescription,

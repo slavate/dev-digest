@@ -1,4 +1,5 @@
 import type { Finding, Review, UnifiedDiff } from '@devdigest/shared';
+import { scanDiff } from '../diff.js';
 
 /**
  * Reduce + slice helpers for map-reduce reviews. Pure (no DB / `this`), so they
@@ -57,13 +58,11 @@ export function reduceReviews(partials: Review[]): Review {
 /** Extract the slice of the unified diff for a single file (for map chunks). */
 export function sliceDiff(diff: UnifiedDiff, path: string): string {
   const lines = diff.raw.split('\n');
-  const out: string[] = [];
-  let capture = false;
-  for (const line of lines) {
-    if (line.startsWith('diff --git'))
-      capture = line.includes(`b/${path}`) || line.includes(` ${path}`);
-    if (capture) out.push(line);
-  }
+  // exact parsed path (the b/ side, so renames work); same scan as the parser, so
+  // files without `diff --git` lines and header-looking hunk content are sliced alike
+  const out = scanDiff(diff.raw)
+    .filter((s) => s.file.path === path)
+    .flatMap((s) => lines.slice(s.start, s.end));
   if (out.length > 0) return out.join('\n');
   // fallback: synthesize from the file's hunks
   const f = diff.files.find((x) => x.path === path);

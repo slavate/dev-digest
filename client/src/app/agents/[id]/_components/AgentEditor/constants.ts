@@ -4,7 +4,7 @@ export interface EditorTab {
   labelKey: string;
 }
 
-/** Editor tabs. Evals / Stats / CI are placeholders until their milestones land. */
+/** Editor tabs. Stats / CI are placeholders until their milestones land. */
 export const TABS: readonly EditorTab[] = [
   { key: "config", labelKey: "editor.tabs.config" },
   { key: "skills", labelKey: "editor.tabs.skills" },

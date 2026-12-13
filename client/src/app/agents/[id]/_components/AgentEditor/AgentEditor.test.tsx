@@ -64,8 +64,8 @@ describe("A2 Agent Editor (smoke)", () => {
   });
 
   it("shows a coming-soon placeholder for a not-yet-built tab", () => {
-    renderWithIntl(<AgentEditor agent={AGENT} tab="evals" onTab={() => {}} />);
-    expect(screen.getByText("Evals is coming soon")).toBeInTheDocument();
+    renderWithIntl(<AgentEditor agent={AGENT} tab="stats" onTab={() => {}} />);
+    expect(screen.getByText("Stats is coming soon")).toBeInTheDocument();
   });
 
   it("keeps unsaved Config edits across a visit to the Skills tab", () => {

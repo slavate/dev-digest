@@ -1,3 +1,6 @@
+// Covers: DiffTab smart diff / inline findings and, SPEC-03, the Turn into eval case button on inline finding cards
+// - AC-17 button after Accept and Dismiss; AC-18 hint counts every finding of the file, also those off the diff
+// - AC-19 Open eval case; AC-20 editor prefilled, nothing stored; EC-12 deciding sends nothing to the cases
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,6 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FindingRecord, PrFile, ReviewRecord, SmartDiffResponse } from "@devdigest/shared";
 import messages from "../../../../../../../../messages/en/prReview.json";
 import shellMessages from "../../../../../../../../messages/en/shell.json";
+import evalMessages from "../../../../../../../../messages/en/eval.json";
 
 const mocks = vi.hoisted(() => ({
   reviews: [] as unknown[] | undefined,
@@ -26,6 +30,7 @@ vi.mock("@/lib/hooks/smart-diff", () => ({
   }),
 }));
 
+import { prefill, storedCase, stubApi, type Call, type Reply } from "@/test/eval-case-fixtures";
 import { DiffTab } from "./DiffTab";
 
 beforeEach(() => {
@@ -92,7 +97,7 @@ async function renderTab() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <NextIntlClientProvider locale="en" messages={{ prReview: messages, shell: shellMessages }}>
+      <NextIntlClientProvider locale="en" messages={{ prReview: messages, shell: shellMessages, eval: evalMessages }}>
         <DiffTab prId="pr1" filesCount={FILES.length} files={FILES} repoFullName="acme/api" headSha="abc123" />
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -185,5 +190,80 @@ describe("DiffTab smart diff", () => {
     mocks.reviews = [];
     await renderTab();
     expect(screen.queryByRole("button", { name: /(Show|Hide) comments/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("DiffTab Turn into eval case", () => {
+  const LINK = { case_id: "c1", case_name: "stripe-key-leak", file: "src/config.ts", state: "confirmed" as const, finding_ids: ["f1"] };
+  const DECIDED = "2026-01-02T00:00:00Z";
+
+  beforeEach(() => {
+    mocks.smartDiff = SMART;
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function renderWithApi(handler: (c: Call) => Reply = () => undefined) {
+    const calls = stubApi((c) => handler(c) ?? (c.path === "/reviews/r1/eval-case-links" ? { body: [] } : undefined));
+    await renderTab();
+    return { calls, user: userEvent.setup() };
+  }
+  const writes = (calls: Call[]) => calls.filter((c) => c.method !== "GET");
+
+  it("AC-17: the inline finding card shows Turn into eval case after Accept and Dismiss", async () => {
+    mocks.reviews = [review([finding({ accepted_at: DECIDED })])];
+    await renderWithApi();
+    const [accept, dismiss, eval_] = await Promise.all(
+      ["Accept", "Dismiss", "Turn into eval case"].map((name) => screen.findByRole("button", { name })),
+    );
+    // Accept, Dismiss, then the eval button
+    expect(accept!.compareDocumentPosition(dismiss!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // order check holds
+    expect(dismiss!.compareDocumentPosition(eval_!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("AC-18: a finding of the same file that has no line on the diff still blocks the button", async () => {
+    mocks.reviews = [
+      review([
+        finding({ id: "f1", accepted_at: DECIDED }),
+        // line 99 is outside the shown hunk, so this card is in the "outside the diff" block
+        finding({ id: "f2", start_line: 99, end_line: 99, title: "Off the diff" }),
+      ]),
+    ];
+    await renderWithApi();
+    const buttons = await screen.findAllByRole("button", { name: "Turn into eval case" });
+    // the decided finding waits for the undecided one, same as in the Agent runs tab
+    expect(buttons[0]).toHaveAccessibleDescription("Accept or dismiss 1 other finding in this file first.");
+  });
+
+  it("AC-19: a finding already in a case shows Open eval case, which opens that case", async () => {
+    mocks.reviews = [review([finding({ accepted_at: DECIDED })])];
+    const { user } = await renderWithApi((c) => {
+      if (c.path === "/reviews/r1/eval-case-links") return { body: [LINK] };
+      if (c.path === "/eval-cases/c1") return { body: storedCase() };
+      return undefined;
+    });
+    await user.click(await screen.findByRole("button", { name: "Open eval case" }));
+    // the stored case is in the editor
+    expect(await screen.findByText("Eval case · stripe-key-leak")).toBeInTheDocument();
+  });
+
+  it("AC-20: Turn into eval case opens the editor filled from the finding and stores nothing", async () => {
+    mocks.reviews = [review([finding({ accepted_at: DECIDED })])];
+    const { calls, user } = await renderWithApi((c) => (c.path === "/findings/f1/eval-prefill" ? { body: prefill() } : undefined));
+    await user.click(await screen.findByRole("button", { name: "Turn into eval case" }));
+    // the editor has the prefilled name
+    expect(await screen.findByRole("textbox", { name: "Name" })).toHaveValue("src-config-ts");
+    // nothing was written
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it("EC-12: accepting a finding is reported to the page and sends nothing to the cases", async () => {
+    mocks.reviews = [review([finding()])];
+    const { calls, user } = await renderWithApi((c) => (c.path === "/reviews/r1/eval-case-links" ? { body: [LINK] } : undefined));
+    await user.click(await screen.findByRole("button", { name: "Accept" }));
+    // the decision goes to the finding action
+    expect(mocks.mutate).toHaveBeenCalledWith({ findingId: "f1", action: "accept", prId: "pr1" });
+    // no write went to an eval case
+    expect(writes(calls)).toEqual([]);
   });
 });

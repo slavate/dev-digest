@@ -19,6 +19,7 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-12-04 — A "returns 404" test for a new route passes before the route exists, because Fastify answers 404 for unknown paths — `test/reviews.it.test.ts` `GET /runs/:id` — assert `error.code` (`not_found`) and the message, so the test can fail first.
 
 ## Codebase Patterns
+- 2026-12-13 — One eval run is noisy: the same prompt, model and temperature 0 gave 5/8 and then 8/8 cases (recall 80% → 100%, precision 44% → 71%), and Promote marks a configuration, so the baseline is its latest `done` run, not the run that was clicked — `modules/eval/dashboard-math.ts` `pickBaseline`, `docs/eval-sensitivity-security-reviewer.md` — repeat a run before you trust a difference under about 30 points.
 - 2026-12-06 — Repo clones are a read-only mirror: `sync()` does `fetch` + `reset --hard origin/<branch>`, so any file written into `server/clones/` is silently wiped on the next resync — server/src/adapters/git/simple-git.ts `sync` — never use the clone as an edit surface (SPEC-01 Project Context made docs view-only for this reason); persisting edits needs a GitHub commit flow.
 
 - 2026-12-05 — repo-intel caller lines come from the indexed commit (`repo_index_state.last_indexed_sha`, e.g. a weeks-old `main`), not the PR head, so a GitHub link built with `pr.head_sha` lands on the wrong line (PR #17: `service.ts:109` is `getPull(...)` at the index sha but `targets: AgentRow[]` at head) — `modules/blast/service.ts` `get` → `BlastRadius.indexed_sha` — build any `file:line` link from repo-intel data with `lastIndexedSha`.
@@ -39,6 +40,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-11-20 — `PromptCache` in `platform/model-router.ts` defaults to `now = () => 0`, so entries never expire — pass a real clock if you ever wire it.
 
 ## Tool & Library Notes
+- 2026-12-13 — Fastify gives a POST without a body `null`, not `undefined`, so a body schema with `.optional()` answers 422 — `modules/eval/routes.ts` `POST /agents/:id/eval-runs` — use `.nullish()` for an optional body.
+- 2026-12-13 — `pnpm typecheck` does not check `server/test/**` (tsconfig `include` is `src/**/*.ts`), so a test with wrong contract types still passes both typecheck and vitest — `server/tsconfig.json` — parse fixtures with the Zod contract when the shape matters.
 - 2026-12-05 — A JS `Date` interpolated into a raw Drizzle `sql\`…\`` template is not bound by postgres-js, so the route answers 500 (seen in the `/pulls/:id/history` it-test; typecheck passes) — `modules/blast/repository.ts` `mergedOverlapping` `before` — pass `date.toISOString()` with an explicit `::timestamptz` cast, or use a column helper (`lt(col, date)`) where the left side is a real column.
 - 2026-12-04 — MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) needs `zod ^4.2` and does not support this repo's Zod 3 (may typecheck, then fail at `tools/list`); v1 (`@modelcontextprotocol/sdk`) accepts `^3.25` but stops at protocol 2025-11-25 — `server/package.json`, https://ts.sdk.modelcontextprotocol.io/v2/migration/upgrade-to-v2.md — from docs, not installed: don't pass `@devdigest/shared` schemas into a v2 server.
 

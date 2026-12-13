@@ -17,9 +17,10 @@ import {
   type Severity,
   type Category,
 } from "@devdigest/ui";
-import type { FindingRecord, FindingActionKind } from "@devdigest/shared";
+import type { EvalCaseLink, FindingRecord, FindingActionKind } from "@devdigest/shared";
 import { SEV_COLOR, SEV_COLOR_FALLBACK } from "./constants";
 import { lineLabel } from "./helpers";
+import { EvalCaseButton } from "./EvalCaseButton";
 import { githubBlobUrl } from "../../../../../../../lib/github-urls";
 import { s } from "./styles";
 
@@ -31,6 +32,7 @@ export function FindingCard({
   pending,
   repoFullName,
   headSha,
+  evalCase,
 }: {
   f: FindingRecord;
   focused?: boolean;
@@ -39,6 +41,8 @@ export function FindingCard({
   pending?: boolean;
   repoFullName?: string | null;
   headSha?: string | null;
+  /** The review's findings and case links; without it the eval button is not shown. */
+  evalCase?: { siblings: readonly FindingRecord[]; links: readonly EvalCaseLink[] };
 }) {
   const t = useTranslations("prReview");
   const [expanded, setExpanded] = React.useState(defaultExpanded ?? false);
@@ -109,6 +113,7 @@ export function FindingCard({
             >
               {t("finding.dismiss")}
             </Button>
+            {evalCase && <EvalCaseButton f={f} siblings={evalCase.siblings} links={evalCase.links} />}
           </div>
         </div>
       )}
