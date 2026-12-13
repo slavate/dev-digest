@@ -119,7 +119,7 @@ describe("EvalOverviewView recent runs (AC-68)", () => {
     const table = await screen.findByRole("table");
     // the columns of the spec
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Agent", "Ran at", "Version", "Model", "Dataset", "Recall", "Precision", "Citation", "Invalid", "Pass", "Status",
+      "Agent", "Ran at", "Version", "Model", "Case set", "Recall", "Precision", "Citation", "Invalid", "Pass", "Status",
     ]);
     const [, done, partial] = within(table).getAllByRole("row");
     // a done run: version with the marker, dataset, the percentages, invalid citations, pass count, status word

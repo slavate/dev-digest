@@ -36,19 +36,16 @@ export function RunDetails({ runId, runStatus }: { runId: string; runStatus: Eva
   if (results.length === 0) return <div style={{ ...s.state, ...s.muted }}>{t("runDetails.empty")}</div>;
 
   return (
-    <div>
-      <h4 style={s.detailsHeading}>{t("runDetails.heading")}</h4>
-      <div role="table" aria-label={t("runDetails.heading")}>
-        <div role="row" style={{ ...s.caseGrid, ...s.caseHead }}>
-          <span role="columnheader">{t("runDetails.columns.case")}</span>
-          <span role="columnheader">{t("runDetails.columns.result")}</span>
-          <span role="columnheader">{t("runDetails.columns.duration")}</span>
-          <span role="columnheader">{t("runDetails.columns.cost")}</span>
-        </div>
-        {results.map((r) => (
-          <CaseRow key={r.id} result={r} notReached={r.status === "pending" && runStatus !== "running"} />
-        ))}
+    <div role="table" aria-label={t("runDetails.heading")}>
+      <div role="row" style={{ ...s.caseGrid, ...s.caseHead }}>
+        <span role="columnheader">{t("runDetails.columns.case")}</span>
+        <span role="columnheader">{t("runDetails.columns.result")}</span>
+        <span role="columnheader">{t("runDetails.columns.duration")}</span>
+        <span role="columnheader">{t("runDetails.columns.cost")}</span>
       </div>
+      {results.map((r) => (
+        <CaseRow key={r.id} result={r} notReached={r.status === "pending" && runStatus !== "running"} />
+      ))}
     </div>
   );
 }

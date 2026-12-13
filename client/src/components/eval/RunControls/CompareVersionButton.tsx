@@ -20,6 +20,7 @@ export interface CompareVersionButtonProps {
 /**
  * AC-51: Compare v<n> runs the current configuration, waits for the run, and opens the
  * comparison with the promoted version's latest run when it is `done` or `partial`.
+ * Agent dashboard only: the Evals tab runs the current configuration anyway.
  * Renders nothing when there is no promoted configuration to differ from (EC-19).
  */
 export function CompareVersionButton({ agentId, summary }: CompareVersionButtonProps) {

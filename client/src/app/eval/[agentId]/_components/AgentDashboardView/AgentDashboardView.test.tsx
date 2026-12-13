@@ -146,8 +146,8 @@ describe("AgentDashboardView cards and trend (AC-72, EC-8)", () => {
     await screen.findByRole("heading", { level: 1, name: "Security Reviewer" });
     // the version label carries the marker and the promoted state
     expect(card("Recall")).toHaveTextContent("v8 · skills changed · not promoted");
-    // the stale note names both dataset versions
-    expect(screen.getByText("This run used dataset version 2; the current dataset is version 3.")).toBeInTheDocument();
+    // the stale note says what happened and what to do
+    expect(screen.getByText("Eval cases changed after this run. Run eval again to update these numbers.")).toBeInTheDocument();
   });
 
   it("AC-72: shows the trend chart with a legend of the three metrics", async () => {
@@ -161,6 +161,35 @@ describe("AgentDashboardView cards and trend (AC-72, EC-8)", () => {
     expect(within(section).getByText("Precision")).toBeInTheDocument();
     // citation
     expect(within(section).getByText("Citation")).toBeInTheDocument();
+  });
+
+  it("the trend shows the runs of every version, labelled, also when the promoted version has no finished run", async () => {
+    // Recharts draws only in a container with a size, which jsdom does not have; text stays 0 wide
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const box = this.classList.contains("recharts-responsive-container");
+      return new DOMRect(0, 0, box ? 1000 : 0, box ? 260 : 0);
+    });
+    const point = { started_at: "2026-05-27T09:00:00.000Z", skills_changed: false, recall: 0.7, precision: 0.8, citation_accuracy: null };
+    renderView([
+      [
+        SUMMARY,
+        () =>
+          summary({
+            latest: null,
+            trend: [
+              { ...point, run_id: "r1", agent_version: 5, is_promoted: false },
+              { ...point, run_id: "r2", agent_version: 7, is_promoted: true },
+            ],
+          }),
+      ],
+    ]);
+    const chart = await screen.findByRole("img", { name: "Metric trend" });
+    // the older version is on the axis
+    expect(await within(chart).findByText("v5")).toBeInTheDocument();
+    // the promoted one is marked
+    expect(within(chart).getByText("v7 · promoted")).toBeInTheDocument();
+    // a dot for each recall and precision value, none for the missing citation values
+    expect(chart.querySelectorAll("circle")).toHaveLength(4);
   });
 
   it("AC-72: a null metric is a gap in the sparkline, never a 0", async () => {
@@ -179,7 +208,7 @@ describe("AgentDashboardView cards and trend (AC-72, EC-8)", () => {
         SUMMARY,
         () =>
           summary({
-            trend: [{ run_id: "r1", started_at: "2026-05-27T09:00:00.000Z", agent_version: 7, recall: 0.7, precision: 0.8, citation_accuracy: 0.9 }],
+            trend: [{ run_id: "r1", started_at: "2026-05-27T09:00:00.000Z", agent_version: 7, is_promoted: true, skills_changed: false, recall: 0.7, precision: 0.8, citation_accuracy: 0.9 }],
             sparklines: { recall: [0.7], precision: [0.8], citation_accuracy: [0.9] },
           }),
       ],

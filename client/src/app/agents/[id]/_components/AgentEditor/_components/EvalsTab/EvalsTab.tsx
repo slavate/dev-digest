@@ -1,4 +1,4 @@
-/* Evals tab of the agent editor (SPEC-03): metrics of the active configuration, cases, run history. */
+/* Evals tab of the agent editor (SPEC-03): metrics and cases of the agent as it is now, run history. */
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
@@ -16,7 +16,7 @@ import { s } from "./styles";
 
 export function EvalsTab({ agent }: { agent: Agent }) {
   const t = useTranslations("eval");
-  const summaryQuery = useQuery(evalSummaryQueryOptions(agent.id, DEFAULT_EVAL_PERIOD));
+  const summaryQuery = useQuery(evalSummaryQueryOptions(agent.id, DEFAULT_EVAL_PERIOD, "current"));
   const summary = summaryQuery.data;
   const busy = summary?.busy != null;
   // The history is every version's runs; "all" so an old run is never hidden by a period.

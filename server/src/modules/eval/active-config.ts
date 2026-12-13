@@ -22,7 +22,7 @@ export interface ResolvedConfig {
 
 /**
  * `active` = the promoted snapshot when there is one, else the agent as it is now;
- * `current` = the agent as it is now (Compare, AC-51).
+ * `current` = the agent as it is now (the Evals tab, single-case runs, Compare AC-51).
  */
 export function resolveConfig(
   mode: 'active' | 'current',
@@ -39,5 +39,6 @@ export function resolveConfig(
     };
   }
   const snapshot = snapshotConfig(agent, links);
-  return { snapshot, hash: configHash(snapshot), version: agent.version, isPromoted: false };
+  const hash = configHash(snapshot);
+  return { snapshot, hash, version: agent.version, isPromoted: hash === state?.promotedHash };
 }

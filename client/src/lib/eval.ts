@@ -111,7 +111,7 @@ export function isCaseRunning(
     : item.state === "confirmed" && item.last_result?.run_id !== busy.run_id;
 }
 
-/** State icon of a case row. Only the last result of the ACTIVE configuration counts (AC-62). */
+/** State icon of a case row. Only the last result of the agent as it is now counts (AC-62). */
 export function caseState(
   item: Pick<EvalCaseListItem, "id" | "state" | "last_result">,
   busy?: EvalBusy | null,
@@ -152,11 +152,11 @@ export function resultLine(
 export function otherConfigLine(
   t: Translate,
   item: Pick<EvalCaseListItem, "last_result" | "other_result">,
-  activeVersion: number,
+  currentVersion: number,
 ): string | null {
   if (item.last_result || !item.other_result) return null;
   return t("version.notRunWith", {
-    current: versionLabel(activeVersion),
+    current: versionLabel(currentVersion),
     last: versionLabel(item.other_result.agent_version),
   });
 }

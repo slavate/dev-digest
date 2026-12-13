@@ -93,12 +93,12 @@ export class EvalRunner {
     return { run_id: run.id };
   }
 
-  /** AC-39: one case, same configuration and same busy check; the result has no run. */
+  /** AC-39: one case with the agent as it is now and the same busy check; the result has no run. */
   async startCaseRun(workspaceId: string, caseId: string): Promise<{ result_id: string }> {
     const c = await this.repo.getCase(workspaceId, caseId);
     if (!c) throw new NotFoundError('Eval case not found');
     const agent = await this.requireAgent(workspaceId, c.agentId);
-    const { decide, box } = await this.decider(agent, 'active');
+    const { decide, box } = await this.decider(agent, 'current');
     const result = await this.runs.startCaseRun({ workspaceId, caseId, decide });
     const config = box.picked!.snapshot;
     this.background(

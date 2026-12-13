@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { EvalAgentSummary } from "@devdigest/shared";
 import { EmptyState, Icon, LineChart } from "@devdigest/ui";
-import { METRIC_COLOR, METRIC_NAMES, versionLabelWithMarker } from "@/lib/eval";
+import { METRIC_COLOR, METRIC_NAMES, formatRanAt, versionLabel, versionLabelWithMarker } from "@/lib/eval";
 import { useStartEvalRun } from "@/lib/hooks/eval";
 import { s } from "./styles";
 
@@ -16,7 +16,7 @@ function yRange(values: readonly number[]): { yMin: number; yMax: number } {
   return { yMin: lo, yMax: hi };
 }
 
-/** The Metric trend chart of the period's `done` runs, or the empty state of EC-8 / EC-25. */
+/** The Metric trend chart of the period's `done` runs of every version, or the empty state of EC-8 / EC-25. */
 export function TrendSection({ agentId, summary }: { agentId: string; summary: EvalAgentSummary }) {
   const t = useTranslations("eval");
   const start = useStartEvalRun(agentId);
@@ -27,6 +27,13 @@ export function TrendSection({ agentId, summary }: { agentId: string; summary: E
     color: METRIC_COLOR[m],
     data: trend.map((p) => p[m]),
   }));
+  const points = trend.map((p) => {
+    const promoted = p.is_promoted ? [t("version.promoted")] : [];
+    return {
+      label: [versionLabel(p.agent_version), ...promoted].join(" · "),
+      title: [versionLabelWithMarker(t, p.agent_version, p.skills_changed), ...promoted, formatRanAt(p.started_at)].join(" · "),
+    };
+  });
   const shown = series.flatMap((x) => x.data).filter((v): v is number => v != null);
   const canRun = !busy && counts.confirmed > 0;
 
@@ -50,7 +57,7 @@ export function TrendSection({ agentId, summary }: { agentId: string; summary: E
       </div>
       {shown.length > 0 ? (
         <div style={s.chart} role="img" aria-label={t("agentDashboard.trendTitle")}>
-          <LineChart series={series} w={1400} h={260} endDot {...yRange(shown)} />
+          <LineChart series={series} w={1400} h={260} points={points} {...yRange(shown)} />
         </div>
       ) : (
         <EmptyState

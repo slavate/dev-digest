@@ -17,7 +17,6 @@ const DELTA = {
 export function MetricCards({ summary }: { summary: EvalAgentSummary }) {
   const t = useTranslations("eval");
   const { latest, active } = summary;
-  const run = latest?.run;
   const versionLabel = versionLabelWithMarker(t, active.version, active.skills_changed);
 
   return (
@@ -27,11 +26,7 @@ export function MetricCards({ summary }: { summary: EvalAgentSummary }) {
           <Card key={m} name={m} summary={summary} />
         ))}
       </div>
-      {latest?.dataset_stale && run && (
-        <p style={s.note}>
-          {t("agentDashboard.datasetStale", { runVersion: run.dataset_version, currentVersion: summary.dataset_version })}
-        </p>
-      )}
+      {latest?.dataset_stale && <p style={s.note}>{t("agentDashboard.datasetStale")}</p>}
       {!latest && <p style={s.note}>{t("agentDashboard.noDoneRun", { version: versionLabel })}</p>}
     </>
   );

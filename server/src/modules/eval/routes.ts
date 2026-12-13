@@ -47,6 +47,8 @@ const LLM_LIMIT = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 
 /** An invalid `period` is not an error: the read models fall back to 30 days. */
 const PeriodQuery = z.object({ period: z.string().optional() });
+/** `config`: whose numbers the summary shows, the promoted version's (default) or the current agent's. */
+const SummaryQuery = PeriodQuery.extend({ config: EvalRunStartInput.shape.config });
 const CompareQuery = z.object({ a: z.string().uuid(), b: z.string().uuid() });
 
 export default async function evalRoutes(appBase: FastifyInstance) {
@@ -195,10 +197,10 @@ export default async function evalRoutes(appBase: FastifyInstance) {
 
   app.get(
     '/agents/:id/eval-summary',
-    { schema: { params: IdParams, querystring: PeriodQuery, response: { 200: EvalAgentSummary } } },
+    { schema: { params: IdParams, querystring: SummaryQuery, response: { 200: EvalAgentSummary } } },
     async (req) => {
       const { workspaceId } = await getContext(container, req);
-      return reads.summary(workspaceId, req.params.id, req.query.period);
+      return reads.summary(workspaceId, req.params.id, req.query.period, req.query.config);
     },
   );
 

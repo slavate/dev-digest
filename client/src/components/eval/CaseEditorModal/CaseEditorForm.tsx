@@ -66,7 +66,7 @@ export function CaseEditorForm({
   const update = useUpdateEvalCase();
   const runCase = useRunEvalCase(agentId);
   const validate = useValidateEvalCase(agentId);
-  const summary = useQuery(evalSummaryQueryOptions(agentId, DEFAULT_EVAL_PERIOD));
+  const summary = useQuery(evalSummaryQueryOptions(agentId, DEFAULT_EVAL_PERIOD, "current"));
   const busy = summary.data?.busy != null;
   useEvalBusyEdge(agentId, summary.data?.busy); // brings the final result to the banner
   // Stored case: for the banner and the file list only, never for what the user typed.

@@ -155,6 +155,8 @@ export interface TrendRun {
   status: EvalRunStatus;
   started_at: string;
   agent_version: number;
+  is_promoted: boolean;
+  skills_changed: boolean;
   recall: number | null;
   precision: number | null;
   citation_accuracy: number | null;
@@ -169,6 +171,8 @@ export function trendPoints(runs: readonly TrendRun[]): EvalTrendPoint[] {
       run_id: r.id,
       started_at: r.started_at,
       agent_version: r.agent_version,
+      is_promoted: r.is_promoted,
+      skills_changed: r.skills_changed,
       recall: r.recall,
       precision: r.precision,
       citation_accuracy: r.citation_accuracy,

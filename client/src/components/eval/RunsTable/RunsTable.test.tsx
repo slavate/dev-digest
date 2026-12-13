@@ -67,17 +67,19 @@ describe("RunsTable", () => {
     renderTable();
     // the columns of the spec, in order
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Select", "Ran at", "Version", "Model", "Dataset", "Recall", "Precision", "Citation", "Pass", "Cost", "Status",
+      "Select", "Ran at", "Version", "Model", "Case set", "Recall", "Precision", "Citation", "Pass", "Cost", "Status",
     ]);
     // newest first: the order of the runs prop is kept
     expect(screen.getAllByRole("checkbox").map((c) => c.getAttribute("aria-label"))).toEqual(
       RUNS.map((r) => expect.stringContaining(`v${r.agent_version} from`)),
     );
     const done = within(rowOf("v7"));
+    // the dataset number is explained on hover
+    expect(done.getByText("set 3")).toHaveAttribute("title", expect.stringContaining("Version of the eval cases used in this run."));
     // the promoted version is marked
     expect(done.getByText("promoted")).toBeInTheDocument();
-    // dataset, metrics, invalid citations, pass count and cost of a done run
-    expect(rowOf("v7")).toHaveTextContent(/set 3.*75%.*86%.*90%1 invalid.*6\/8\$0\.23Done/);
+    // case set, metrics (the citation column has no invalid count), pass count and cost of a done run
+    expect(rowOf("v7")).toHaveTextContent(/set 3.*75%.*86%.*90%6\/8\$0\.23Done/);
     // a partial run shows the number of errors
     expect(within(rowOf("v6")).getByText("partial · 2 errors")).toBeInTheDocument();
   });
@@ -85,7 +87,7 @@ describe("RunsTable", () => {
   it("AC-73: an unknown metric shows a dash, never 0%", () => {
     renderTable();
     const partial = within(rowOf("v6"));
-    // precision and citation are unknown for this run, and the invalid count is not shown
+    // precision and citation are unknown for this run
     expect(partial.getAllByText("—")).toHaveLength(2);
     // no 0% anywhere in the row
     expect(rowOf("v6")).not.toHaveTextContent("0%");

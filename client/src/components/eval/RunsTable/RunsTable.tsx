@@ -76,7 +76,7 @@ export function RunsTable({ runs, onCompare, title }: RunsTableProps) {
             <thead>
               <tr>
                 {COLUMNS.map((c) => (
-                  <th key={c} scope="col" style={s.th}>
+                  <th key={c} scope="col" style={s.th} title={c === "dataset" ? t("runsTable.datasetHint") : undefined}>
                     {c === "select" ? <span style={srOnly}>{t("runsTable.columns.select")}</span> : t(`runsTable.columns.${c}`)}
                   </th>
                 ))}
@@ -135,15 +135,11 @@ export function RunsTable({ runs, onCompare, title }: RunsTableProps) {
                         </span>
                       </td>
                       <td style={s.td} className="mono">
-                        <span style={s.mono}>{t("runsTable.datasetValue", { n: r.dataset_version })}</span>
+                        <span style={s.mono} title={t("runsTable.datasetHint")}>{t("runsTable.datasetValue", { n: r.dataset_version })}</span>
                       </td>
                       {METRIC_NAMES.map((m) => (
                         <td key={m} style={s.td}>
-                          <MetricCell
-                            value={r[m]}
-                            color={METRIC_COLOR[m]}
-                            sub={m === "citation_accuracy" && r.invalid_citations != null ? t("runsTable.invalidShort", { count: r.invalid_citations }) : null}
-                          />
+                          <MetricCell value={r[m]} color={METRIC_COLOR[m]} />
                         </td>
                       ))}
                       <td style={s.td} className="mono tnum">
@@ -177,20 +173,17 @@ export function RunsTable({ runs, onCompare, title }: RunsTableProps) {
 }
 
 /** Bar plus percentage; an unknown metric is "—" with no bar (AC-5). */
-export function MetricCell({ value, color, sub }: { value: EvalMetric; color: string; sub?: string | null }) {
+export function MetricCell({ value, color }: { value: EvalMetric; color: string }) {
   return (
-    <div>
-      <div style={s.metric}>
-        {value != null && (
-          <div style={s.bar}>
-            <ProgressBar value={value * 100} color={color} height={5} />
-          </div>
-        )}
-        <span className="mono tnum" style={s.metricValue}>
-          {formatPercent(value)}
-        </span>
-      </div>
-      {sub && <div style={s.metricSub}>{sub}</div>}
+    <div style={s.metric}>
+      {value != null && (
+        <div style={s.bar}>
+          <ProgressBar value={value * 100} color={color} height={5} />
+        </div>
+      )}
+      <span className="mono tnum" style={s.metricValue}>
+        {formatPercent(value)}
+      </span>
     </div>
   );
 }

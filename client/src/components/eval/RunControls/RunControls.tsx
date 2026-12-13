@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import type { EvalAgentSummary } from "@devdigest/shared";
 import { Button, ProgressBar } from "@devdigest/ui";
 import { runsVersionText } from "@/lib/eval";
-import { evalRunQueryOptions, useCancelEvalRun, useStartEvalRun } from "@/lib/hooks/eval";
+import { evalRunQueryOptions, useCancelEvalRun, useStartEvalRun, type EvalConfigMode } from "@/lib/hooks/eval";
 import { srOnly } from "../utils";
 import { s } from "./styles";
 
@@ -17,10 +17,12 @@ export interface RunControlsProps {
   /** Button text; "Run eval" by default. */
   label?: string;
   kind?: "primary" | "secondary";
+  /** Which configuration to run; `summary` must be the summary of the same one. */
+  config?: EvalConfigMode;
 }
 
 /** Run eval with the version it runs (AC-50), the reason when disabled (EC-5, EC-7), progress with Cancel (AC-47, EC-4). */
-export function RunControls({ agentId, summary, label, kind = "primary" }: RunControlsProps) {
+export function RunControls({ agentId, summary, label, kind = "primary", config = "active" }: RunControlsProps) {
   const t = useTranslations("eval");
   const reasonId = useId();
   const start = useStartEvalRun(agentId);
@@ -51,7 +53,7 @@ export function RunControls({ agentId, summary, label, kind = "primary" }: RunCo
           icon="Play"
           disabled={busy != null || reason != null || start.isPending}
           aria-describedby={reason ? reasonId : undefined}
-          onClick={() => start.mutate({}, { onSuccess: (r) => setWatched(r.run_id) })}
+          onClick={() => start.mutate({ config }, { onSuccess: (r) => setWatched(r.run_id) })}
         >
           {label ?? t("agentDashboard.runEval")}
         </Button>

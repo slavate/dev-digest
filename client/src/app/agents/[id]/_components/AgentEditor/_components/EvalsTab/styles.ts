@@ -82,7 +82,6 @@ export const s = {
     color: "var(--text-secondary)",
     background: "var(--bg-hover)",
   } satisfies CSSProperties,
-  runsVersion: { flexShrink: 0, fontSize: 11.5, color: "var(--text-muted)" } satisfies CSSProperties,
   rowButtons: { display: "flex", alignItems: "center", gap: 2, flexShrink: 0 } satisfies CSSProperties,
 
   dialogBody: { fontSize: 14, color: "var(--text-secondary)", overflowWrap: "anywhere" } satisfies CSSProperties,

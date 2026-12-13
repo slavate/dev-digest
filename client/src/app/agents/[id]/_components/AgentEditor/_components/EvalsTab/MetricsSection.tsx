@@ -18,7 +18,7 @@ import { s } from "./styles";
 const TONE_COLOR = { up: "var(--ok)", down: "var(--crit)", flat: "var(--text-muted)" } as const;
 const TONE_MARK = { up: "▲", down: "▼", flat: "" } as const;
 
-/** AC-57, EC-25: the latest `done` run of the active configuration only; "—" when there is none. */
+/** AC-57, EC-25: the latest `done` run of the agent as it is now; "—" when there is none. */
 export function MetricsSection({ agentId, summary }: { agentId: string; summary: EvalAgentSummary }) {
   const t = useTranslations("eval");
   const { latest, active } = summary;
@@ -59,7 +59,7 @@ export function MetricsSection({ agentId, summary }: { agentId: string; summary:
       </div>
 
       <div style={s.metaRow}>
-        <span>{t("evalsTab.activeVersion", { label })}</span>
+        <span>{t("evalsTab.currentVersion", { label })}</span>
         <Badge
           color={active.is_promoted ? "var(--ok)" : "var(--text-secondary)"}
           bg={active.is_promoted ? "var(--ok-bg)" : "var(--bg-hover)"}
@@ -71,10 +71,7 @@ export function MetricsSection({ agentId, summary }: { agentId: string; summary:
           <span className="mono">{t("evalsTab.counts", { tp: run.tp, fp: run.fp ?? 0, fn: run.fn ?? 0, tn: run.tn ?? 0 })}</span>
         )}
       </div>
-      {!latest && <div style={s.metaRow}>{t("evalsTab.noDoneRun", { version: label })}</div>}
-      {latest?.dataset_stale && run && (
-        <div style={s.note}>{t("evalsTab.datasetStale", { runVersion: run.dataset_version, currentVersion: summary.dataset_version })}</div>
-      )}
+      {latest?.dataset_stale && <div style={s.note}>{t("evalsTab.datasetStale")}</div>}
     </section>
   );
 }

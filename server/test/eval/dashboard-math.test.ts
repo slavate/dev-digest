@@ -178,6 +178,8 @@ describe('periodCutoff and trendPoints', () => {
     status: 'done',
     started_at: run(id, day).started_at,
     agent_version: 1,
+    is_promoted: false,
+    skills_changed: false,
     recall: 0.5,
     precision: 0.5,
     citation_accuracy: 0.5,

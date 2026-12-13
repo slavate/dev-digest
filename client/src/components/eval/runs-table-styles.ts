@@ -69,7 +69,6 @@ export const s = {
   metric: { display: "flex", alignItems: "center", gap: 6, minWidth: 88 } satisfies CSSProperties,
   bar: { width: 48, flex: "none" } satisfies CSSProperties,
   metricValue: { fontSize: 12, color: "var(--text-secondary)", minWidth: 34, textAlign: "right" } satisfies CSSProperties,
-  metricSub: { fontSize: 11, color: "var(--text-muted)", marginTop: 2 } satisfies CSSProperties,
   cost: { display: "inline-block", maxWidth: 92, whiteSpace: "normal" } satisfies CSSProperties,
   pass: { fontWeight: 600, color: "var(--text-primary)" } satisfies CSSProperties,
   detailsCell: {
@@ -79,14 +78,6 @@ export const s = {
   } satisfies CSSProperties,
   empty: { padding: "28px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: 13 } satisfies CSSProperties,
   // ---- run details
-  detailsHeading: {
-    fontSize: 11,
-    fontWeight: 600,
-    letterSpacing: "0.08em",
-    textTransform: "uppercase",
-    color: "var(--text-muted)",
-    margin: "12px 0 6px",
-  } satisfies CSSProperties,
   caseGrid: {
     display: "grid",
     gridTemplateColumns: "minmax(140px, 1.2fr) minmax(0, 2.4fr) 80px minmax(110px, 1fr)",

@@ -9,6 +9,7 @@ import type {
   EvalRunDetail,
   EvalRunSummary,
   EvalSkillSnapshot,
+  EvalTrendPoint,
 } from '@devdigest/shared';
 import type { Container } from '../../platform/container.js';
 import type { AgentRow, EvalAgentStateRow } from '../../db/rows.js';
@@ -36,8 +37,10 @@ import { EvalRunRepository, type ResultLite, type RunListRow } from './repositor
  * preview. Everything is built from batch reads, so the number of queries does not grow with the
  * number of agents, runs or cases. No LLM call is made here.
  *
- * The runs table holds every version and status. Metrics, deltas, alert and trend use only
- * `done` runs of the agent's ACTIVE configuration hash; "latest" values ignore the period.
+ * The runs table holds every version and status. The trend holds the `done` runs of every version.
+ * Metrics, deltas, sparklines and alert use only
+ * `done` runs of the agent's ACTIVE configuration hash (or of its current one, when the Evals tab
+ * asks for it); "latest" values ignore the period.
  */
 
 const DEFAULT_PERIOD: EvalPeriod = '30';
@@ -193,10 +196,26 @@ export class EvalReadModels {
     return rows.map((r) => this.summarize(r, env, byRun.get(r.id) ?? []));
   }
 
-  /** `done` runs of the active configuration, newest first. */
+  /** `done` runs of one configuration of the agent, newest first. */
+  private doneRuns(env: Env, agentId: string, hash: string): Cand[] {
+    return (env.cands.get(agentId) ?? []).filter((c) => c.status === 'done' && c.config_hash === hash);
+  }
+
   private doneActive(env: Env, view: AgentView): Cand[] {
-    return (env.cands.get(view.agent.id) ?? []).filter(
-      (c) => c.status === 'done' && c.config_hash === view.active.hash,
+    return this.doneRuns(env, view.agent.id, view.active.hash);
+  }
+
+  private trend(env: Env, cands: Cand[]): EvalTrendPoint[] {
+    return trendPoints(
+      cands.map((c) => ({
+        id: c.id,
+        status: c.status,
+        started_at: c.started_at,
+        agent_version: c.row.agentVersion,
+        is_promoted: c.config_hash === env.views.get(c.row.agentId)?.state?.promotedHash,
+        skills_changed: this.skillsChangedOf(env, c.row.agentId, c.row.agentVersion, c.row.config.skills),
+        ...metricsOf(c.row),
+      })),
     );
   }
 
@@ -207,30 +226,30 @@ export class EvalReadModels {
 
   // ---- the agent dashboard (AC-47, AC-57, AC-67, AC-72, AC-75, AC-76) -------------------------
 
-  async summary(workspaceId: string, agentId: string, period?: string): Promise<EvalAgentSummary> {
+  /** `config` picks whose numbers are shown: the promoted version (dashboard) or the agent as it is now (Evals tab). */
+  async summary(
+    workspaceId: string,
+    agentId: string,
+    period?: string,
+    config: 'active' | 'current' = 'active',
+  ): Promise<EvalAgentSummary> {
     const agent = await this.requireAgent(workspaceId, agentId);
     const env = await this.env(workspaceId, [agent]);
     const view = env.views.get(agent.id)!;
+    const shown = view[config];
     const all = env.cands.get(agent.id) ?? [];
-    const done = this.doneActive(env, view);
+    const done = this.doneRuns(env, agent.id, shown.hash);
     const latest = done[0];
 
     const [counts, busy, last, latestSummary] = await Promise.all([
       this.repo.caseCounts(workspaceId, [agent.id]),
       this.runs.busy([agent.id]),
-      this.runs.lastResults([{ agentId: agent.id, hash: view.active.hash }]),
+      this.runs.lastResults([{ agentId: agent.id, hash: shown.hash }]),
       latest ? this.summaries([latest.row], env) : Promise.resolve([]),
     ]);
 
-    const trend = trendPoints(
-      this.inPeriod(done, period).map((c) => ({
-        id: c.id,
-        status: c.status,
-        started_at: c.started_at,
-        agent_version: c.row.agentVersion,
-        ...metricsOf(c.row),
-      })),
-    );
+    const trend = this.trend(env, this.inPeriod(all, period));
+    const ownTrend = this.trend(env, this.inPeriod(done, period));
 
     const baseline = latest
       ? pickBaseline(
@@ -248,18 +267,18 @@ export class EvalReadModels {
     const own = counts.get(agent.id);
 
     return {
-      // The numbers below belong to the active configuration, so its model is shown, not the agent's current one.
+      // The numbers below belong to the shown configuration, so its model is shown, not the agent's current one.
       agent: {
         id: agent.id,
         name: agent.name,
-        provider: view.active.snapshot.provider,
-        model: view.active.snapshot.model,
+        provider: shown.snapshot.provider,
+        model: shown.snapshot.model,
       },
       active: {
-        version: view.active.version,
-        is_promoted: view.active.isPromoted,
-        hash: view.active.hash,
-        skills_changed: this.skillsChangedOf(env, agent.id, view.active.version, view.active.snapshot.skills),
+        version: shown.version,
+        is_promoted: shown.isPromoted,
+        hash: shown.hash,
+        skills_changed: this.skillsChangedOf(env, agent.id, shown.version, shown.snapshot.skills),
       },
       counts: {
         confirmed: own?.confirmed ?? 0,
@@ -278,9 +297,9 @@ export class EvalReadModels {
           : null,
       trend,
       sparklines: {
-        recall: trend.map((p) => p.recall),
-        precision: trend.map((p) => p.precision),
-        citation_accuracy: trend.map((p) => p.citation_accuracy),
+        recall: ownTrend.map((p) => p.recall),
+        precision: ownTrend.map((p) => p.precision),
+        citation_accuracy: ownTrend.map((p) => p.citation_accuracy),
       },
       runs_in_period: this.inPeriod(all, period).length,
       alert: latest ? alertFor(alertRunOf(latest.row), baseline ? alertRunOf(baseline.row) : null) : null,
@@ -330,15 +349,7 @@ export class EvalReadModels {
           skills_changed: this.skillsChangedOf(env, agent.id, view.active.version, view.active.snapshot.skills),
           latest_run: latest ? (sums.get(latest.id) ?? null) : null,
           metrics: latest ? metricsOf(latest.row) : { recall: null, precision: null, citation_accuracy: null },
-          recall_sparkline: trendPoints(
-            this.inPeriod(this.doneActive(env, view), DEFAULT_PERIOD).map((c) => ({
-              id: c.id,
-              status: c.status,
-              started_at: c.started_at,
-              agent_version: c.row.agentVersion,
-              ...metricsOf(c.row),
-            })),
-          ).map((p) => p.recall),
+          recall_sparkline: this.trend(env, this.inPeriod(this.doneActive(env, view), DEFAULT_PERIOD)).map((p) => p.recall),
           busy: busy.get(agent.id) ?? null,
         };
       }),

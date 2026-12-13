@@ -18,7 +18,7 @@ The eval pipeline tells an agent author whether a change to an agent (prompt, mo
 1. **Finding to case.** On an accepted or dismissed finding the user clicks "Turn into eval case". `GET /findings/:id/eval-prefill` builds the editor content and stores nothing. Every other finding of the same review and file must already be accepted or dismissed, otherwise the API answers 422 with `details.undecided` (EC-27). Accepted findings become `must_find` expectations and dismissed ones `must_not_flag`.
 2. **Edit and save.** The user can edit the diff, the PR title and description, and the expectation JSON, then save. A case made from a dismissed finding opens as a draft with Save draft and Confirm. Drafts are never run and are not counted (AC-28).
 3. **Run.** Run eval, Run all evals and Run all agents replay every confirmed case. Run case replays one case.
-4. **Compare.** The user selects two finished runs, or clicks Compare v&lt;n&gt; to run the agent's current configuration against the promoted one. The modal shows metric deltas, the prompt diff and the cases that changed between pass and fail.
+4. **Compare.** The user selects two finished runs, or clicks Compare v&lt;n&gt; on the agent's dashboard to run the agent's current configuration against the promoted one. The modal shows metric deltas, the prompt diff and the cases that changed between pass and fail.
 5. **Promote.** The user promotes a `done` run. That does not change the agent. It only decides which configuration Run eval uses next.
 
 ## How a run works
@@ -51,7 +51,7 @@ Caption: start and background execution of one run; the 202 is sent before the f
 - **Execute.** `EvalRunner.executeRun` takes the LLM provider from the snapshot. For each case it calls `reviewPullRequest` (the same engine as a normal review) with the prompt blocks from `promptBlocks`. The only external call is the model call. A run reads no clone, repo index, docs or GitHub, derives no intent, and creates no `reviews`, `findings` or `agent_runs` rows (`runner.ts` header, NFR-5).
 - **Finish.** After the last case `finalize` sums the scored results and writes the status, the counts, the three metrics, the cost and the duration in one guarded write.
 - **Run all agents.** `EvalRunner.runAll` starts one run per enabled agent that has a confirmed case. Every run and snapshot is stored first, then the runs execute one after another. An agent that cannot start is returned in `skipped` with the reason `disabled`, `run_in_progress` or `no_confirmed_cases`, and does not stop the others (EC-24).
-- **Single-case run.** `POST /eval-cases/:id/run` stores a `pending` result with no run. It uses the active configuration, shares the busy check, and never appears in run history, trends or the dashboards (AC-39).
+- **Single-case run.** `POST /eval-cases/:id/run` stores a `pending` result with no run. It uses the agent as it is now (changed after the spec, see "Evals tab" below), shares the busy check, and never appears in run history, trends or the dashboards (AC-39).
 
 ### What is frozen
 
@@ -64,7 +64,7 @@ Caption: start and background execution of one run; the 202 is sent before the f
 
 Editing or deleting a case, the agent or a skill after a run started does not change that run: it executes and scores its stored snapshots (AC-42). With `repo_intel` off in the snapshot, the repo map, the hot-files note and the callers are left out of the prompt (AC-44). A case without a trace (`without_trace`, a manual case, or the seed) has `context: null`.
 
-The **dataset version** is an integer per agent in `eval_agent_state`. It grows when a confirmed case is added or deleted, when a draft is confirmed, or when a confirmed case's diff, PR meta or expectations change. A change of name or notes, or of a draft, does not bump it (`updateCase`, `bumpDataset`). Only runs on the same dataset version are baselines for each other.
+The **dataset version** (shown in the UI as "Case set") is an integer per agent in `eval_agent_state`. It grows when a confirmed case is added or deleted, when a draft is confirmed, or when a confirmed case's diff, PR meta or expectations change. A change of name or notes, or of a draft, does not bump it (`updateCase`, `bumpDataset`). Only runs on the same dataset version are baselines for each other.
 
 ## How scoring works
 
@@ -134,12 +134,12 @@ Caption: lifecycle of `eval_runs.status`, set by `finalize`, `failRun`, `cancelR
 |---|---|---|
 | Current | The agent as it is now. | `resolveConfig('current', ...)` |
 | Promoted | A snapshot stored in `eval_agent_state` (config, hash, version, run id). It is set by Promote and by nothing else. There is no automatic promotion. | `EvalRunRepository.promote` |
-| Active | What Run eval, Run all, and single-case runs use: the promoted snapshot if there is one, otherwise the current configuration. | `resolveConfig('active', ...)` |
+| Active | What Run eval on the dashboard and Run all agents use: the promoted snapshot if there is one, otherwise the current configuration. | `resolveConfig('active', ...)` |
 
 - **Promote marks a configuration, not a run.** The snapshot of the promoted run is copied; the agent, its version, its skills and normal reviews do not change. Other runs with the same configuration hash are promoted too. Only a `done` run can be promoted; any other status gets 422. An older version can be promoted (v7 to v3).
 - **The hash** (`configHash`) is a sha256 of the canonical JSON of the snapshot, so key order does not matter, but skill order and skill bodies do. A skill rename changes the hash, and an agent rename does not. That is why a rename never shows a Compare button (EC-19): Compare is available only when something is promoted and the current hash differs from the promoted one (`compare.available` in `read-models.ts`).
 - **Which run is the baseline (AC-55, `pickBaseline`).** The baseline of a run is the latest earlier `done` run on the same dataset version that has the configuration promoted when the run started (`promoted_hash_at_start`). If nothing was promoted then, it is the latest earlier `done` run of any configuration on that dataset version. Deltas are the run's metrics minus the baseline's. Example: with v1 promoted and two `done` v1 runs A then B, a new compare run has B as its baseline, not A.
-- **What the dashboards show.** Metric cards, the trend, sparklines and the alert use only `done` runs of the active hash. The "latest" values ignore the chosen period. The runs table lists every version and status. The alert (`alertFor`) fires when the latest run is at least 1 point below its baseline in any metric. It returns data, and the client writes the text.
+- **What the dashboards show.** Metric cards, sparklines and the alert use only `done` runs of the active hash. The Metric trend shows the `done` runs of every version, labelled by version with the promoted one marked (changed after the spec, at the user's request, 2026-12-13; differs from AC-72). The "latest" values ignore the chosen period. The runs table lists every version and status. The alert (`alertFor`) fires when the latest run is at least 1 point below its baseline in any metric. It returns data, and the client writes the text.
 - **Compare** (`GET /agents/:id/eval-compare?a=&b=`) orders the two runs by start time. When their dataset versions differ, it computes metrics only over the cases whose diff, PR meta, context and expectations are equal in both snapshots (`comparableCases`, AC-80). The server accepts any two runs of the agent; the client offers only `done` and `partial` runs.
 
 ## Costs and limits
@@ -169,7 +169,7 @@ Routes are in `modules/eval/routes.ts`. Unknown or foreign ids answer 404 `not_f
 | `GET /agents/:id/eval-runs` | Runs table, every version, `?period=` | no |
 | `GET /eval-runs/:id` | Run detail with every case result and its cost or reason | no |
 | `POST /eval-runs/:id/cancel`, `POST /eval-runs/:id/promote` | Cancel; promote | no |
-| `GET /agents/:id/eval-summary` | One agent's dashboard | no |
+| `GET /agents/:id/eval-summary` | One agent's dashboard; `?config=current` for the Evals tab | no |
 | `GET /agents/:id/eval-compare?a=&b=` | Compare two runs | no |
 | `GET /eval/overview`, `GET /eval/run-all-preview` | All-agents dashboard; Run all dialog data | no |
 | `POST /eval/run-all` | Run all agents (202) | yes |
@@ -188,7 +188,8 @@ The client side has no separate doc. The behaviour a developer would not guess f
 - **Run on save** is on by default, and its last position is kept in `localStorage` under `dd-eval-run-on-save`.
 - **Unsaved changes.** Added after the spec, at the user's request: the case editor asks "Discard unsaved changes to this case?" (`window.confirm`) on Cancel, Escape, the backdrop, the X and "Open existing case", when the form differs from what it opened with (`CaseEditorForm.tsx`, `caseEditor.confirmDiscard`).
 - **Compare modal width** is 1070 px (`CompareModal.tsx`), also added after the spec.
-- **Compare v&lt;n&gt;** starts a run with `{ config: 'current' }` and opens the comparison against the promoted configuration's latest `done` run when the new run ends `done` or `partial` (`CompareVersionButton.tsx`).
+- **Evals tab = the agent as it is now.** Changed after the spec, at the user's request (2026-12-13; differs from AC-39, AC-48, AC-51, AC-57 and AC-62). The tab has one run button, Run all evals, which runs the current configuration. The metric tiles, the case results, the row's Run and the case editor are about the same configuration (`GET /agents/:id/eval-summary?config=current`). To compare or promote, select two runs in Run history. The version is named above the cases and under the run button only, not in every case row (differs from AC-50). The promoted version stays the reference on `/eval`, `/eval/[agentId]` and in Run all agents.
+- **Compare v&lt;n&gt;**, on `/eval/[agentId]` only, starts a run with `{ config: 'current' }` and opens the comparison against the promoted configuration's latest `done` run when the new run ends `done` or `partial` (`CompareVersionButton.tsx`).
 
 ## Where the code lives
 

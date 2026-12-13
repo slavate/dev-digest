@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import type { EvalAgentSummary, EvalCaseListItem } from "@devdigest/shared";
 import { Badge, Button, EmptyState, ErrorState, Icon, Skeleton } from "@devdigest/ui";
 import { CaseEditorModal, type CaseEditorSource } from "@/components/eval/CaseEditorModal/CaseEditorModal";
-import { CompareVersionButton } from "@/components/eval/RunControls/CompareVersionButton";
 import { RunControls } from "@/components/eval/RunControls/RunControls";
 import {
   EVAL_POLL_MS,
@@ -14,7 +13,6 @@ import {
   expectationChipText,
   otherConfigLine,
   resultLine,
-  runsVersionText,
   type EvalCaseDisplayState,
 } from "@/lib/eval";
 import { evalCasesQueryOptions, useRunEvalCase } from "@/lib/hooks/eval";
@@ -75,8 +73,7 @@ export function CasesSection({ agentId, summary }: { agentId: string; summary: E
         </Badge>
         <span style={s.spacer} />
         <div style={s.actions}>
-          <CompareVersionButton agentId={agentId} summary={summary} />
-          <RunControls agentId={agentId} summary={summary} label={t("evalsTab.runAll")} kind="secondary" />
+          <RunControls agentId={agentId} summary={summary} label={t("evalsTab.runAll")} kind="secondary" config="current" />
           <Button kind="primary" icon="Plus" onClick={newCase}>
             {t("evalsTab.newCase")}
           </Button>
@@ -131,9 +128,6 @@ function CaseRow({ item, summary, running, onRun, onEdit, onDelete }: CaseRowPro
       <span className="mono" style={s.chip} title={chip}>
         {chip}
       </span>
-      {!draft && (
-        <span style={s.runsVersion}>{runsVersionText(t, summary.active.version, summary.active.is_promoted)}</span>
-      )}
       <div style={s.rowButtons}>
         <Button
           kind="ghost"

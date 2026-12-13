@@ -152,8 +152,8 @@ export function summary(over: Partial<EvalAgentSummary> = {}): EvalAgentSummary 
       dataset_stale: false,
     },
     trend: [
-      { run_id: "r1", started_at: "2026-05-27T09:00:00.000Z", agent_version: 7, recall: 0.7, precision: 0.8, citation_accuracy: 0.9 },
-      { run_id: "r2", started_at: "2026-05-28T09:00:00.000Z", agent_version: 7, recall: 0.75, precision: 0.86, citation_accuracy: 0.9 },
+      { run_id: "r1", started_at: "2026-05-27T09:00:00.000Z", agent_version: 7, is_promoted: true, skills_changed: false, recall: 0.7, precision: 0.8, citation_accuracy: 0.9 },
+      { run_id: "r2", started_at: "2026-05-28T09:00:00.000Z", agent_version: 7, is_promoted: true, skills_changed: false, recall: 0.75, precision: 0.86, citation_accuracy: 0.9 },
     ],
     sparklines: { recall: [0.7, 0.75], precision: [0.8, 0.86], citation_accuracy: [0.9, 0.9] },
     runs_in_period: 5,

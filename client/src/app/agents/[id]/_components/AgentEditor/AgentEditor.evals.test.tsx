@@ -1,5 +1,5 @@
-// Covers: SPEC-03 AC-51 after a configuration change (client). "Compare v<n>" must be on the Evals
-// tab right after the agent or its skills change, not when the cached summary gets stale.
+// Covers: SPEC-03 Evals tab after a configuration change (client). The tab must offer to run the new
+// version right after the agent or its skills change, not when the cached summary gets stale.
 import React from "react";
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
@@ -30,7 +30,7 @@ const SKILL: Skill = {
   version: 1,
 };
 const CHANGED = summary({
-  compare: { available: true, current_version: 8, current_skills_changed: false, baseline_run_id: "run1" },
+  active: { version: 8, is_promoted: false, hash: "h8", skills_changed: false },
 });
 
 let changed = false;
@@ -71,13 +71,13 @@ async function openEvals() {
     </Providers>,
   );
   await screen.findByRole("button", { name: "Run all evals" });
-  // the configuration is the promoted one, so there is nothing to compare yet
-  expect(screen.queryByRole("button", { name: "Compare v8" })).not.toBeInTheDocument();
+  // before the change the run button runs v7
+  expect(screen.getByText("Runs v7 · promoted")).toBeInTheDocument();
   return user;
 }
 
-describe("AC-51: Compare after a configuration change", () => {
-  it("saving a new prompt shows Compare v8 on the Evals tab at once", async () => {
+describe("Evals tab after a configuration change", () => {
+  it("saving a new prompt makes the Evals tab run v8 at once", async () => {
     const user = await openEvals();
     await user.click(screen.getByRole("button", { name: "Config" }));
     await user.type(screen.getByDisplayValue(AGENT.system_prompt), " Injection only.");
@@ -85,20 +85,20 @@ describe("AC-51: Compare after a configuration change", () => {
     await screen.findByText("Saved (v8)");
     await user.click(screen.getByRole("button", { name: "Evals" }));
     // the summary was read again, not taken from the cache
-    expect(await screen.findByRole("button", { name: "Compare v8" })).toBeInTheDocument();
+    expect(await screen.findByText("Runs v8 · not promoted")).toBeInTheDocument();
   });
 
-  it("linking a skill shows Compare v8 on the Evals tab at once", async () => {
+  it("linking a skill makes the Evals tab run v8 at once", async () => {
     const user = await openEvals();
     await user.click(screen.getByRole("button", { name: "Skills" }));
     await user.click(await screen.findByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Evals" }));
     // skills are part of the configuration, so the summary was read again
-    expect(await screen.findByRole("button", { name: "Compare v8" })).toBeInTheDocument();
+    expect(await screen.findByText("Runs v8 · not promoted")).toBeInTheDocument();
   });
 
   it.each(["edited", "deleted"])("a skill that is %s makes the cached summary of every agent stale", async (how) => {
-    const key = evalKeys.summary("a1", "30");
+    const key = evalKeys.summary("a1", "30", "current");
     client.setQueryData(key, summary());
     const { result } = renderHook(() => ({ edit: useUpdateSkill(), del: useDeleteSkill() }), {
       wrapper: ({ children }) => <Providers client={client}>{children}</Providers>,

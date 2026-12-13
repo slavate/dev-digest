@@ -275,7 +275,7 @@ export const EvalCaseRecord = z.object({
 });
 export type EvalCaseRecord = z.infer<typeof EvalCaseRecord>;
 
-/** `GET /eval-cases/:id`. `last_result` = newest result with the active config hash. */
+/** `GET /eval-cases/:id`. `last_result` = newest result with the agent's current config hash. */
 export const EvalCase = EvalCaseRecord.extend({
   files: z.array(EvalCaseFile),
   last_result: EvalCaseResult.nullable(),
@@ -340,7 +340,7 @@ export type EvalCaseLink = z.infer<typeof EvalCaseLink>;
 // ---- Runs ------------------------------------------------------------------
 
 export const EvalRunStartInput = z.object({
-  /** `active` = promoted configuration, else current; `current` = the agent as it is now (Compare). */
+  /** `active` = promoted configuration, else current; `current` = the agent as it is now (Evals tab, Compare). */
   config: z.enum(['active', 'current']).default('active'),
 });
 export type EvalRunStartInput = z.infer<typeof EvalRunStartInput>;
@@ -413,11 +413,15 @@ export type EvalBusy = z.infer<typeof EvalBusy>;
 
 // ---- Dashboards ------------------------------------------------------------
 
-/** One point of the trend: a `done` run of the active configuration. */
+/** One point of the trend: a `done` run of any version of the agent. */
 export const EvalTrendPoint = z.object({
   run_id: z.string(),
   started_at: z.string(),
   agent_version: z.number().int(),
+  /** The run used the configuration that is promoted now. */
+  is_promoted: z.boolean(),
+  /** The run's skills differ from the version's first ones (AC-54). */
+  skills_changed: z.boolean(),
   recall: EvalMetric,
   precision: EvalMetric,
   citation_accuracy: EvalMetric,
@@ -447,7 +451,10 @@ export const EvalAlert = z.object({
 });
 export type EvalAlert = z.infer<typeof EvalAlert>;
 
-/** `GET /agents/:id/eval-summary?period=` */
+/**
+ * `GET /agents/:id/eval-summary?period=&config=`. `config=current` (Evals tab): everything said here
+ * about the active configuration is about the agent as it is now instead.
+ */
 export const EvalAgentSummary = z.object({
   agent: z.object({
     id: z.string(),
@@ -478,8 +485,9 @@ export const EvalAgentSummary = z.object({
       dataset_stale: z.boolean(),
     })
     .nullable(),
-  /** `done` runs of the active configuration in the period, oldest first. */
+  /** `done` runs of every version in the period, oldest first. */
   trend: z.array(EvalTrendPoint),
+  /** `done` runs of the active configuration in the period, oldest first. */
   sparklines: z.object({
     recall: z.array(EvalMetric),
     precision: z.array(EvalMetric),

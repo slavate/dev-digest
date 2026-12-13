@@ -22,7 +22,7 @@ export function RecentRuns({ runs }: { runs: readonly (EvalRunSummary & { agent_
         <thead>
           <tr>
             {COLUMNS.map((c) => (
-              <th key={c} scope="col" style={tbl.th}>
+              <th key={c} scope="col" style={tbl.th} title={c === "dataset" ? t("runsTable.datasetHint") : undefined}>
                 {t(`runsTable.columns.${c}`)}
               </th>
             ))}
@@ -57,7 +57,7 @@ export function RecentRuns({ runs }: { runs: readonly (EvalRunSummary & { agent_
                 </span>
               </td>
               <td style={tbl.td}>
-                <span className="mono" style={tbl.mono}>
+                <span className="mono" style={tbl.mono} title={t("runsTable.datasetHint")}>
                   {t("runsTable.datasetValue", { n: r.dataset_version })}
                 </span>
               </td>

@@ -223,10 +223,13 @@ d('eval pipeline: runs, promotion, compare (Testcontainers pg)', () => {
     });
   });
 
-  it('AC-48: a single-case run uses the promoted snapshot', async () => {
+  it('a single-case run and the case list use the agent as it is now, also while another version is promoted', async () => {
     await withApp(pg, {}, async (e) => {
       const { agent, c, run: first } = await promotedAgent(e, { skill: 'SKILL-OLD' });
       await call(e.app, 'PUT', `/agents/${agent.id}`, { system_prompt: 'PROMPT-NEW' });
+      const listed = async () => (await call(e.app, 'GET', `/agents/${agent.id}/eval-cases`)).body[0];
+      // the promoted run's result is not shown as the result of the changed agent
+      expect(await listed()).toMatchObject({ last_result: null, other_result: { agent_version: 1 } });
       const before = e.llm.calls.length;
 
       const started = await call(e.app, 'POST', `/eval-cases/${c.id}/run`);
@@ -236,9 +239,47 @@ d('eval pipeline: runs, promotion, compare (Testcontainers pg)', () => {
       }, 'the single-case result');
 
       expect(e.llm.calls.length).toBe(before + 1);
-      expect(last(e)).toContain('PROMPT-OLD');
-      expect(last(e)).not.toContain('PROMPT-NEW');
-      expect(result.configHash).toBe(first.config_hash);
+      expect(last(e)).toContain('PROMPT-NEW');
+      expect(last(e)).not.toContain('PROMPT-OLD');
+      expect(result.configHash).not.toBe(first.config_hash);
+      // and the case now has a last result of its own
+      expect(await listed()).toMatchObject({ last_result: { id: result.id, agent_version: 2 }, other_result: null });
+    });
+  });
+
+  it('the summary shows the promoted version by default and the agent as it is now with config=current', async () => {
+    await withApp(pg, {}, async (e) => {
+      const { agent, run: promoted } = await promotedAgent(e); // PROMPT-OLD, v1
+      const read = async (config: string) =>
+        (await call(e.app, 'GET', `/agents/${agent.id}/eval-summary?config=${config}`)).body;
+      // nothing was edited: the current configuration is the promoted one
+      expect(await read('current')).toMatchObject({ active: { version: 1, is_promoted: true }, latest: { run: { id: promoted.id } } });
+
+      await call(e.app, 'PUT', `/agents/${agent.id}`, { system_prompt: 'PROMPT-NEW' });
+      // the changed agent has no result yet, and the promoted run is not shown as one
+      expect(await read('current')).toMatchObject({
+        active: { version: 2, is_promoted: false },
+        latest: null,
+        counts: { passing: 0 },
+      });
+
+      const changed = await runAndWait(e.app, agent.id, { config: 'current' });
+      // its own run is shown once it ended
+      expect(await read('current')).toMatchObject({ latest: { run: { id: changed.id } }, counts: { passing: 1 } });
+      // the dashboard still shows the promoted version, but its trend has the runs of both versions
+      const dashboard = await summary(e, agent.id);
+      expect(dashboard).toMatchObject({
+        active: { version: 1, is_promoted: true },
+        latest: { run: { id: promoted.id } },
+        trend: [
+          { run_id: promoted.id, agent_version: 1, is_promoted: true },
+          { run_id: changed.id, agent_version: 2, is_promoted: false },
+        ],
+      });
+      // the sparklines of the cards stay on the promoted version
+      expect(dashboard.sparklines.recall).toHaveLength(1);
+      // an unknown configuration is refused
+      expect((await call(e.app, 'GET', `/agents/${agent.id}/eval-summary?config=latest`)).status).toBe(422);
     });
   });
 

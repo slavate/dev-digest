@@ -97,7 +97,7 @@ describe("CompareModal numbers (AC-77, AC-80, NFR-4, NFR-10)", () => {
   it("AC-80: with different dataset versions shows the warning with the number of comparable cases", async () => {
     await renderModal(compare({ dataset_mismatch: true, comparable_cases: 5, cases_compared: 5 }));
     // the note says what the numbers cover
-    expect(screen.getByRole("note")).toHaveTextContent("The runs used different dataset versions. Everything below covers only the 5 cases that are identical in both runs.");
+    expect(screen.getByRole("note")).toHaveTextContent("The runs used different case sets. Everything below covers only the 5 cases that are identical in both runs.");
   });
 
   it("AC-80: with no comparable case shows a dash for every metric and says so", async () => {

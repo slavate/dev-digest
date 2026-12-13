@@ -1,8 +1,9 @@
 // Covers: SPEC-03 Evals tab of the agent editor (client).
-// - AC-56 sections and run history; AC-57 metrics of the latest done run of the active configuration
+// - AC-56 sections and run history; AC-57 metrics of the latest done run of the agent as it is now
 // - AC-58 passing badge and buttons; AC-59 case rows; AC-60 delete confirmation; AC-61 changed note
 // - AC-62 result of another configuration; AC-63 result line variants in the rows
-// - AC-47 live progress and result without reload; AC-50 version and promoted text; AC-51 Compare button
+// - AC-47 live progress and result without reload; AC-50 version and promoted text
+// - added after the spec: one run button, and the whole tab is about the agent as it is now
 // - EC-4 Cancel while running; EC-7 no cases; EC-23 section errors with Retry, open editor kept
 // - NFR-11 long names truncate with the full text available
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
@@ -119,28 +120,28 @@ describe("EvalsTab sections and metrics (AC-56, AC-57, AC-58)", () => {
     // the run's TP, FP, FN, TN
     expect(screen.getByText("TP 7 · FP 1 · FN 1 · TN 4")).toBeInTheDocument();
     // the active version and whether it is promoted
-    expect(screen.getByText("Active version v7")).toBeInTheDocument();
+    expect(screen.getByText("Current version v7")).toBeInTheDocument();
     // getByText("promoted") is on screen
     expect(screen.getByText("promoted")).toBeInTheDocument();
     // the link to the agent's dashboard
     expect(screen.getByRole("link", { name: "View full dashboard →" })).toHaveAttribute("href", "/eval/a1");
   });
 
-  it("AC-57: a note says WHERE the run used an older dataset version", async () => {
+  it("AC-57: a note says that the eval cases changed after the run", async () => {
     world.summary = summary({
       dataset_version: 3,
       latest: { ...LATEST!, run: runSummary({ dataset_version: 2 }), dataset_stale: true },
     });
     renderTab();
-    // the note names both dataset versions
-    expect(await screen.findByText("This run used dataset version 2; the current dataset is version 3.")).toBeInTheDocument();
+    // the note says what happened and what to do
+    expect(await screen.findByText("Eval cases changed after this run. Run all evals again to update these numbers.")).toBeInTheDocument();
   });
 
-  it("AC-57: with no done run of the active version every tile shows a dash and the version is named", async () => {
+  it("AC-57: with no done run of the current version every tile shows a dash and the version is named", async () => {
     world.summary = summary({ latest: null, active: { version: 8, is_promoted: false, hash: "h8", skills_changed: false } });
     renderTab();
-    // the empty state names the version instead of showing old numbers
-    expect(await screen.findByText("No finished run of v8 yet.")).toBeInTheDocument();
+    // the version line says whose numbers are missing
+    expect(await screen.findByText("Current version v8")).toBeInTheDocument();
     // no value tile shows a percentage
     expect(screen.queryByText(/\d+%/)).not.toBeInTheDocument();
   });
@@ -277,7 +278,7 @@ describe("EvalsTab case rows (AC-59 to AC-63)", () => {
   });
 });
 
-describe("EvalsTab runs (AC-47, AC-50, AC-51, EC-4, EC-7)", () => {
+describe("EvalsTab runs (AC-47, AC-50, EC-4, EC-7)", () => {
   const RUNNING = summary({ busy: { kind: "run", run_id: "run9", progress: { finished: 1, total: 3 } } });
 
   it("AC-47: progress shows while a run is going and its result appears without a reload", async () => {
@@ -301,68 +302,38 @@ describe("EvalsTab runs (AC-47, AC-50, AC-51, EC-4, EC-7)", () => {
     expect(await screen.findByText("Eval run finished: Done", undefined, SLOW)).toBeInTheDocument();
   }, 20000);
 
-  it("AC-50: the run control and the row run button say which version they run and whether it is promoted", async () => {
-    world.cases = [listItem()];
-    renderTab();
-    const row = (await screen.findByRole("button", { name: "Run case stripe-key-leak" })).closest("li")!;
-    // the row says it next to its run button
-    expect(within(row).getByText("Runs v7 · promoted")).toBeInTheDocument();
-    // and so does the caption under the run control
-    expect(screen.getAllByText("Runs v7 · promoted")).toHaveLength(2);
-  });
-
-  it("AC-50: a version that is not promoted is said so", async () => {
-    world.summary = summary({ active: { version: 9, is_promoted: false, hash: "h9", skills_changed: false } });
+  it.each([
+    [true, "Runs v9 · promoted"],
+    [false, "Runs v9 · not promoted"],
+  ])("AC-50: the version (promoted: %s) is said once, under the run button, and not in every row", async (is_promoted, text) => {
+    world.summary = summary({ active: { version: 9, is_promoted, hash: "h9", skills_changed: false } });
     world.cases = [listItem()];
     renderTab();
     await screen.findByText("stripe-key-leak");
-    // the run control and the row name the version and its state
-    expect(screen.getAllByText("Runs v9 · not promoted")).toHaveLength(2);
+    // one caption on the whole tab
+    expect(screen.getAllByText(text)).toHaveLength(1);
+    // and it is not in the case row
+    expect(within(row("stripe-key-leak")).queryByText(text)).not.toBeInTheDocument();
   });
 
-  it("AC-51: Compare v<n> runs the current configuration and opens the comparison with the promoted run", async () => {
+  it("the tab has one run button, and it runs and shows the agent as it is now, not the promoted version", async () => {
     world.cases = [listItem()];
-    world.summary = summary({ compare: { available: true, current_version: 8, current_skills_changed: false, baseline_run_id: "run0" } });
+    world.summary = summary({
+      active: { version: 8, is_promoted: false, hash: "h8", skills_changed: false },
+      compare: { available: true, current_version: 8, current_skills_changed: false, baseline_run_id: "run0" },
+    });
     world.run.run8 = runDetail({ id: "run8", status: "done" });
     const { user, calls } = renderTab((c) =>
       c.method === "POST" && c.path === "/agents/a1/eval-runs" ? { body: { run_id: "run8" } } : undefined,
     );
-    await user.click(await screen.findByRole("button", { name: "Compare v8" }));
-    await waitFor(() => {
-      // once the new run ended, the comparison of the promoted run and the new run is opened through the URL
-      expect(nav.replace).toHaveBeenCalledWith("/agents/a1?tab=evals&compare=run0,run8", { scroll: false });
-    }, SLOW);
-    // the run that was started used the current configuration
-    expect(calls.find((c) => c.method === "POST" && c.path === "/agents/a1/eval-runs")!.body).toEqual({ config: "current" });
-  });
-
-  it("AC-54: the Compare button marks changed skills", async () => {
-    world.summary = summary({ compare: { available: true, current_version: 8, current_skills_changed: true, baseline_run_id: "run0" } });
-    renderTab();
-    // the marker is part of the version label on the button
-    expect(await screen.findByRole("button", { name: "Compare v8 · skills changed" })).toBeInTheDocument();
-  });
-
-  it("AC-51: a compare run that fails opens no comparison and says how it ended", async () => {
-    world.cases = [listItem()];
-    world.summary = summary({ compare: { available: true, current_version: 8, current_skills_changed: false, baseline_run_id: "run0" } });
-    world.run.run8 = runDetail({ id: "run8", status: "failed" });
-    const { user } = renderTab((c) =>
-      c.method === "POST" && c.path === "/agents/a1/eval-runs" ? { body: { run_id: "run8" } } : undefined,
-    );
-    await user.click(await screen.findByRole("button", { name: "Compare v8" }));
-    // the note names the failed status
-    expect(await screen.findByText(/^Failed\./, undefined, SLOW)).toBeInTheDocument();
-    // and nothing was opened
-    expect(nav.replace).not.toHaveBeenCalled();
-  });
-
-  it("AC-51: no Compare button while the current configuration does not differ from the promoted one", async () => {
-    world.cases = [listItem()];
-    renderTab();
-    await screen.findByText("stripe-key-leak");
-    // the button is absent
+    await user.click(await screen.findByRole("button", { name: "Run all evals" }));
+    // the run used the current configuration
+    expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: "/agents/a1/eval-runs", body: { config: "current" } });
+    // no second run button, although the agent differs from the promoted version
     expect(screen.queryByRole("button", { name: /^Compare v/ })).not.toBeInTheDocument();
+    const summaries = calls.filter((c) => c.path.startsWith("/agents/a1/eval-summary"));
+    // every number on the tab is asked for the current configuration
+    expect(summaries.every((c) => c.path.endsWith("&config=current"))).toBe(true);
   });
 
   it("EC-4: while a run is going Cancel run is offered and stops that run", async () => {

@@ -41,13 +41,13 @@ export class EvalService {
     return agent;
   }
 
-  /** The configuration a run would use now (AC-48, AC-49): the hash that "last result" is matched against. */
-  private async activeConfig(agent: AgentRow): Promise<ResolvedConfig> {
+  /** The agent as it is now: what a single-case run uses, and the hash that "last result" is matched against. */
+  private async currentConfig(agent: AgentRow): Promise<ResolvedConfig> {
     const [links, state] = await Promise.all([
       this.container.agentsRepo.linkedSkills(agent.id),
       this.repo.getState(agent.id),
     ]);
-    return resolveConfig('active', agent, links, state);
+    return resolveConfig('current', agent, links, state);
   }
 
   /** EC-27: nothing is made from a finding while a finding of the same review and file is undecided. */
@@ -213,14 +213,14 @@ export class EvalService {
     await this.repo.deleteCase(workspaceId, caseId);
   }
 
-  /** The cases of an agent with their last result for the active configuration, without N+1 queries. */
+  /** The cases of an agent with their last result for the current configuration, without N+1 queries. */
   async listWithResults(workspaceId: string, agentId: string): Promise<EvalCaseListItem[]> {
     const agent = await this.requireAgent(workspaceId, agentId);
-    const active = await this.activeConfig(agent);
+    const current = await this.currentConfig(agent);
     const [cases, last, other] = await Promise.all([
       this.repo.listCases(workspaceId, agentId),
-      this.runs.lastResults([{ agentId, hash: active.hash }]),
-      this.runs.otherResults(agentId, active.hash),
+      this.runs.lastResults([{ agentId, hash: current.hash }]),
+      this.runs.otherResults(agentId, current.hash),
     ]);
     const lastBy = new Map(last.map((r) => [r.caseRef, r]));
     const otherBy = new Map(other.map((r) => [r.caseRef, r]));
@@ -241,10 +241,10 @@ export class EvalService {
     const c = await this.repo.getCase(workspaceId, caseId);
     if (!c) throw new NotFoundError('Eval case not found');
     const agent = await this.requireAgent(workspaceId, c.agentId);
-    const active = await this.activeConfig(agent);
+    const current = await this.currentConfig(agent);
     const [[l], [o]] = await Promise.all([
-      this.runs.lastResults([{ agentId: agent.id, hash: active.hash }], c.id),
-      this.runs.otherResults(agent.id, active.hash, c.id),
+      this.runs.lastResults([{ agentId: agent.id, hash: current.hash }], c.id),
+      this.runs.otherResults(agent.id, current.hash, c.id),
     ]);
     return {
       ...toCaseRecord(c),

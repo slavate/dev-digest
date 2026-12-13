@@ -33,13 +33,17 @@ import { api } from "../api";
 import { EVAL_POLL_MS, versionLabel } from "../eval";
 import { notify } from "../toast";
 
+/** `active` = the promoted version (dashboards); `current` = the agent as it is now (Evals tab, case editor). */
+export type EvalConfigMode = NonNullable<EvalRunStartInputBody["config"]>;
+
 export const evalKeys = {
   all: ["eval"] as const,
   overview: () => ["eval", "overview"] as const,
   runAllPreview: () => ["eval", "run-all-preview"] as const,
   agent: (agentId: string) => ["eval", "agent", agentId] as const,
   cases: (agentId: string) => ["eval", "agent", agentId, "cases"] as const,
-  summary: (agentId: string, period: EvalPeriod) => ["eval", "agent", agentId, "summary", period] as const,
+  summary: (agentId: string, period: EvalPeriod, config: EvalConfigMode = "active") =>
+    ["eval", "agent", agentId, "summary", period, config] as const,
   runs: (agentId: string, period: EvalPeriod) => ["eval", "agent", agentId, "runs", period] as const,
   compare: (agentId: string, a: string, b: string) => ["eval", "agent", agentId, "compare", a, b] as const,
   case: (caseId: string) => ["eval", "case", caseId] as const,
@@ -49,7 +53,7 @@ export const evalKeys = {
   prefill: (findingId: string) => ["eval", "prefill", findingId] as const,
 };
 
-/** After a change of an agent or a skill: the eval summaries say which configuration can be compared (AC-51). */
+/** After a change of an agent or a skill: the Evals tab and Compare (AC-51) are about the agent as it is now. */
 export const invalidateEval = (qc: QueryClient) => void qc.invalidateQueries({ queryKey: evalKeys.all });
 
 const isBusy = (b: EvalBusy | null | undefined) => b != null;
@@ -75,10 +79,13 @@ export function evalRunAllPreviewQueryOptions() {
 }
 
 /** Cards, trend, alert and `busy` of one agent. Polls while a run or a case run is going (AC-47). */
-export function evalSummaryQueryOptions(agentId: string, period: EvalPeriod) {
+export function evalSummaryQueryOptions(agentId: string, period: EvalPeriod, config: EvalConfigMode = "active") {
   return queryOptions({
-    queryKey: evalKeys.summary(agentId, period),
-    queryFn: () => api.get<EvalAgentSummary>(`/agents/${agentId}/eval-summary?period=${period}`),
+    queryKey: evalKeys.summary(agentId, period, config),
+    queryFn: () =>
+      api.get<EvalAgentSummary>(
+        `/agents/${agentId}/eval-summary?period=${period}${config === "current" ? "&config=current" : ""}`,
+      ),
     enabled: !!agentId,
     refetchInterval: (q) => (isBusy(q.state.data?.busy) ? EVAL_POLL_MS : false),
   });
@@ -227,7 +234,7 @@ export function useValidateEvalCase(agentId: string) {
   });
 }
 
-/** `config: 'active'` (default) or `'current'` (Compare, AC-51). 409 when the agent is busy. */
+/** `config: 'active'` (default) or `'current'` (Evals tab, Compare AC-51). 409 when the agent is busy. */
 export function useStartEvalRun(agentId: string) {
   const t = useTranslations("eval");
   const invalidate = useInvalidateAgent();
