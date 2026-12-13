@@ -17,6 +17,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Tool & Library Notes
 
+- 2026-12-13 — The OpenAI SDK `timeout` stops only the wait for response headers (`fetchWithTimeout` clears its timer once `fetch` resolves), so a slow body was not bounded: one eval case ran 894 s and cost about 50 times a normal one — `src/llm/openrouter.ts` `completeStructured` — the whole call is now bounded by `AbortSignal.timeout(req.timeoutMs ?? 5 min)`; do the same in any new SDK call, and do not add a default `max_tokens` (it can exceed a model's limit, and a cut-off JSON answer triggers paid repair attempts).
+
 ## Recurring Errors & Fixes
 
 ## Session Notes

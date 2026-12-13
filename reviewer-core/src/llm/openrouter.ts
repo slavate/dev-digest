@@ -24,12 +24,18 @@ import { toJsonSchema, parseWithRepair } from './structured.js';
 
 const NOT_SUPPORTED = 'OpenRouterProvider only implements completeStructured';
 
+/** Deadline of one completeStructured call: response body, SDK retries and repair attempts included. */
+const DEFAULT_DEADLINE_MS = 300_000;
+
 export interface OpenRouterProviderOptions {
   /** OpenAI-compatible base URL (default: OpenRouter). */
   baseURL?: string;
   /** Provider id for traces/gating (default 'openrouter'). */
   id?: 'openai' | 'openrouter';
-  /** Per-request timeout (ms) — the SDK retries on timeout/5xx/429 with backoff. */
+  /**
+   * How long to wait for response HEADERS (ms); the SDK retries on timeout/5xx/429 with backoff.
+   * It does not cover the body: the whole call is bounded by `req.timeoutMs`.
+   */
   timeoutMs?: number;
   maxRetries?: number;
   /** Injected cost estimator; returns USD or null when the model is unknown. */
@@ -64,6 +70,8 @@ export class OpenRouterProvider implements LLMProvider {
     let tokensOut = 0;
     let costFromApi: number | null = null;
     let lastRaw = '';
+    const deadlineMs = req.timeoutMs ?? DEFAULT_DEADLINE_MS;
+    const signal = AbortSignal.timeout(deadlineMs);
 
     for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
       const res = await this.client.chat.completions.create({
@@ -81,6 +89,9 @@ export class OpenRouterProvider implements LLMProvider {
         // OpenRouter usage accounting — ask it to return the REAL generation
         // cost (USD) in `usage.cost`, instead of estimating from a price book.
         ...(this.id === 'openrouter' ? { usage: { include: true } } : {}),
+      }, { signal }).catch((err: unknown) => {
+        if (signal.aborted) throw new Error(`OpenRouter call for ${req.schemaName} timed out after ${deadlineMs} ms`);
+        throw err;
       });
 
       // OpenRouter can return HTTP 200 with no `choices` (an upstream provider
