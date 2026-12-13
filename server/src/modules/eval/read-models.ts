@@ -37,8 +37,8 @@ import { EvalRunRepository, type ResultLite, type RunListRow } from './repositor
  * preview. Everything is built from batch reads, so the number of queries does not grow with the
  * number of agents, runs or cases. No LLM call is made here.
  *
- * The runs table holds every version and status. The trend holds the `done` runs of every version.
- * Metrics, deltas, sparklines and alert use only
+ * The runs table holds every version and status. The trend, also as the cards' sparklines, holds the
+ * `done` runs of every version. Metrics, deltas and alert use only
  * `done` runs of the agent's ACTIVE configuration hash (or of its current one, when the Evals tab
  * asks for it); "latest" values ignore the period.
  */
@@ -239,7 +239,8 @@ export class EvalReadModels {
     const shown = view[config];
     const all = env.cands.get(agent.id) ?? [];
     const done = this.doneRuns(env, agent.id, shown.hash);
-    const latest = done[0];
+    // The Evals tab shows the last numbers there are until the changed agent has its own (`run` names the version).
+    const latest = done[0] ?? (config === 'current' ? all.find((c) => c.status === 'done') : undefined);
 
     const [counts, busy, last, latestSummary] = await Promise.all([
       this.repo.caseCounts(workspaceId, [agent.id]),
@@ -249,7 +250,6 @@ export class EvalReadModels {
     ]);
 
     const trend = this.trend(env, this.inPeriod(all, period));
-    const ownTrend = this.trend(env, this.inPeriod(done, period));
 
     const baseline = latest
       ? pickBaseline(
@@ -263,7 +263,6 @@ export class EvalReadModels {
         )
       : null;
 
-    const promotedHash = view.state?.promotedHash ?? null;
     const own = counts.get(agent.id);
 
     return {
@@ -297,21 +296,12 @@ export class EvalReadModels {
           : null,
       trend,
       sparklines: {
-        recall: ownTrend.map((p) => p.recall),
-        precision: ownTrend.map((p) => p.precision),
-        citation_accuracy: ownTrend.map((p) => p.citation_accuracy),
+        recall: trend.map((p) => p.recall),
+        precision: trend.map((p) => p.precision),
+        citation_accuracy: trend.map((p) => p.citation_accuracy),
       },
       runs_in_period: this.inPeriod(all, period).length,
       alert: latest ? alertFor(alertRunOf(latest.row), baseline ? alertRunOf(baseline.row) : null) : null,
-      compare: {
-        // EC-19: a rename changes neither the snapshot nor the hash, so it does not make Compare available.
-        available: !!promotedHash && view.current.hash !== promotedHash,
-        current_version: agent.version,
-        current_skills_changed: this.skillsChangedOf(env, agent.id, agent.version, view.current.snapshot.skills),
-        baseline_run_id: promotedHash
-          ? (all.find((x) => x.status === 'done' && x.config_hash === promotedHash)?.id ?? null)
-          : null,
-      },
       busy: busy.get(agent.id) ?? null,
     };
   }
@@ -349,7 +339,6 @@ export class EvalReadModels {
           skills_changed: this.skillsChangedOf(env, agent.id, view.active.version, view.active.snapshot.skills),
           latest_run: latest ? (sums.get(latest.id) ?? null) : null,
           metrics: latest ? metricsOf(latest.row) : { recall: null, precision: null, citation_accuracy: null },
-          recall_sparkline: this.trend(env, this.inPeriod(this.doneActive(env, view), DEFAULT_PERIOD)).map((p) => p.recall),
           busy: busy.get(agent.id) ?? null,
         };
       }),
@@ -443,7 +432,8 @@ export class EvalReadModels {
       snaps
         .filter((s) => s.runId === runId)
         .map((s) => ({ case_ref: s.caseRef, case_snapshot: s.caseSnapshot }));
-    const pairs = comparableCases(snapsOf(older.id), snapsOf(newer.id));
+    const [snapsOlder, snapsNewer] = [snapsOf(older.id), snapsOf(newer.id)];
+    const pairs = comparableCases(snapsOlder, snapsNewer);
     const resOlder = resultOf(older.id);
     const resNewer = resultOf(newer.id);
 
@@ -476,7 +466,7 @@ export class EvalReadModels {
       newer: sideNewer,
       cases_compared: pairs.length,
       comparable_cases: pairs.length,
-      dataset_mismatch: older.datasetVersion !== newer.datasetVersion,
+      dataset_mismatch: pairs.length < Math.max(snapsOlder.length, snapsNewer.length),
       deltas: deltas(sideNewer.metrics, sideOlder.metrics),
       cost_delta:
         sumOlder!.cost.total === null || sumNewer!.cost.total === null

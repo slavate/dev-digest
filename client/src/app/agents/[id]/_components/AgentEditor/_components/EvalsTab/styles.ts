@@ -30,7 +30,6 @@ export const s = {
   cardLabel: { fontSize: 11.5, fontWeight: 600, letterSpacing: "0.08em", color: "var(--text-muted)" } satisfies CSSProperties,
   cardValueRow: { display: "flex", alignItems: "baseline", gap: 10, marginTop: 10, flexWrap: "wrap" } satisfies CSSProperties,
   cardValue: { fontSize: 32, fontWeight: 700, letterSpacing: "-0.02em" } satisfies CSSProperties,
-  cardSub: { marginTop: 6, fontSize: 12, color: "var(--text-muted)", overflowWrap: "anywhere" } satisfies CSSProperties,
   delta: { display: "inline-flex", alignItems: "center", gap: 3, fontSize: 13, fontWeight: 600 } satisfies CSSProperties,
   metaRow: {
     display: "flex",

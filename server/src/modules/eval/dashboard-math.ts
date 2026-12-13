@@ -6,6 +6,7 @@ import type {
   EvalMetricName,
   EvalMetrics,
   EvalPeriod,
+  EvalPrMeta,
   EvalRunStatus,
   EvalTrendPoint,
 } from '@devdigest/shared';
@@ -181,23 +182,26 @@ export function trendPoints(runs: readonly TrendRun[]): EvalTrendPoint[] {
 
 // ---- Compare (AC-80) --------------------------------------------------------
 
-/** The frozen part of a result's case snapshot that decides whether two results are comparable. */
-export interface SnapshotResult {
-  case_ref: string;
-  case_snapshot: {
-    diff: string;
-    pr_meta: unknown;
-    context: unknown;
-    expectations: unknown;
-  };
+/** The part of a case that decides whether two versions of it are the same case. */
+export interface CaseContent {
+  diff: string;
+  pr_meta: EvalPrMeta;
+  context: unknown;
+  expectations: unknown;
 }
 
-const contentKey = (r: SnapshotResult): string =>
+export interface SnapshotResult {
+  case_ref: string;
+  case_snapshot: CaseContent;
+}
+
+/** Equal keys = the same case. An empty description and line breaks at the end of the diff change nothing. */
+export const contentKey = (c: CaseContent): string =>
   canonicalJson({
-    diff: r.case_snapshot.diff,
-    pr_meta: r.case_snapshot.pr_meta,
-    context: r.case_snapshot.context,
-    expectations: r.case_snapshot.expectations,
+    diff: c.diff.replace(/(?<![\r\n])[\r\n]+$/, ''), // the lookbehind keeps it linear on long runs of line breaks
+    pr_meta: { ...c.pr_meta, description: c.pr_meta.description || null },
+    context: c.context,
+    expectations: c.expectations,
   });
 
 /**
@@ -211,7 +215,7 @@ export function comparableCases<T extends SnapshotResult>(
   const other = new Map(b.map((r) => [r.case_ref, r]));
   return a.flatMap((ra) => {
     const rb = other.get(ra.case_ref);
-    return rb && contentKey(ra) === contentKey(rb) ? [{ case_ref: ra.case_ref, a: ra, b: rb }] : [];
+    return rb && contentKey(ra.case_snapshot) === contentKey(rb.case_snapshot) ? [{ case_ref: ra.case_ref, a: ra, b: rb }] : [];
   });
 }
 

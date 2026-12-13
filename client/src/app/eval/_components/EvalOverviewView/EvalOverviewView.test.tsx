@@ -50,7 +50,6 @@ const TWO_AGENTS = overview({
       version: 2,
       latest_run: null,
       metrics: { recall: null, precision: null, citation_accuracy: null },
-      recall_sparkline: [],
     }),
   ],
   recent_runs: [
@@ -75,7 +74,7 @@ describe("EvalOverviewView page (AC-66)", () => {
 });
 
 describe("EvalOverviewView agents (AC-67)", () => {
-  it("AC-67: lists every agent with model chip, last run, recall sparkline and the three values, as a link to its dashboard", async () => {
+  it("AC-67: lists every agent with model chip, last run and the three values, without a trend line, as a link to its dashboard", async () => {
     stubApi([[OVERVIEW_ROUTE, () => TWO_AGENTS]]);
     renderView();
     const row = await screen.findByRole("link", { name: "Open the eval dashboard of Security Reviewer" });
@@ -89,8 +88,8 @@ describe("EvalOverviewView agents (AC-67)", () => {
     expect(within(row).getByText(/^Last run v7 · \d{4}-\d{2}-\d{2} \d{2}:\d{2} · 6\/8 pass$/)).toBeInTheDocument();
     // the three values; the link's description carries them for screen readers too
     expect(row).toHaveAccessibleDescription("RECALL 75% PREC 86% CITE 90%");
-    // the recall sparkline has a text alternative
-    expect(within(row).getByRole("img", { name: "Recall trend of Security Reviewer" })).toBeInTheDocument();
+    // trends are only on the agent's own pages
+    expect(within(row).queryByRole("img")).not.toBeInTheDocument();
   });
 
   it("AC-67: shows `never run` and a dash for each metric of an agent without a done run", async () => {

@@ -1,5 +1,5 @@
 /* Sparkline — lightweight inline-SVG trend line (no Recharts; trivial + perf).
-   A `null` is a gap; a single value is drawn as a dot. */
+   A `null` is a gap; a single value is drawn as a dot; a flat line sits in the middle. */
 import React from "react";
 
 export function Sparkline({
@@ -17,11 +17,10 @@ export function Sparkline({
   if (!values.length) return null;
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const span = max - min || 1;
   const pts = data.map((v, i) =>
     v == null
       ? null
-      : [data.length > 1 ? (i / (data.length - 1)) * w : w / 2, h - ((v - min) / span) * (h - 4) - 2],
+      : [data.length > 1 ? (i / (data.length - 1)) * w : w / 2, max === min ? h / 2 : h - ((v - min) / (max - min)) * (h - 4) - 2],
   );
   const d = pts.map((p, i) => (p ? (pts[i - 1] ? "L" : "M") + p[0]!.toFixed(1) + "," + p[1]!.toFixed(1) : "")).join(" ");
   const lastIdx = data.reduce((a, v, i) => (v != null ? i : a), -1);

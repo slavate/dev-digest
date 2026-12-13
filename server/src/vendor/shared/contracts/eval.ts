@@ -475,7 +475,10 @@ export const EvalAgentSummary = z.object({
     passing: z.number().int(),
   }),
   dataset_version: z.number().int(),
-  /** Latest `done` run of the active configuration, null when there is none (EC-25). */
+  /**
+   * Latest `done` run of the active configuration, null when there is none (EC-25). With
+   * `config=current` and no such run: the latest `done` run of any version.
+   */
   latest: z
     .object({
       run: EvalRunSummary,
@@ -487,7 +490,7 @@ export const EvalAgentSummary = z.object({
     .nullable(),
   /** `done` runs of every version in the period, oldest first. */
   trend: z.array(EvalTrendPoint),
-  /** `done` runs of the active configuration in the period, oldest first. */
+  /** The trend per metric, for the cards. */
   sparklines: z.object({
     recall: z.array(EvalMetric),
     precision: z.array(EvalMetric),
@@ -496,14 +499,6 @@ export const EvalAgentSummary = z.object({
   /** Runs of every version in the period. */
   runs_in_period: z.number().int(),
   alert: EvalAlert.nullable(),
-  compare: z.object({
-    /** A promoted configuration exists and the current one differs from it (AC-51, EC-19). */
-    available: z.boolean(),
-    current_version: z.number().int(),
-    current_skills_changed: z.boolean(),
-    /** Latest `done` run of the promoted configuration. */
-    baseline_run_id: z.string().nullable(),
-  }),
   busy: EvalBusy.nullable(),
 });
 export type EvalAgentSummary = z.infer<typeof EvalAgentSummary>;
@@ -519,8 +514,6 @@ export const EvalOverviewAgent = z.object({
   skills_changed: z.boolean(),
   latest_run: EvalRunSummary.nullable(),
   metrics: EvalMetrics,
-  /** Recall of the `done` runs of the active configuration, oldest first. */
-  recall_sparkline: z.array(EvalMetric),
   busy: EvalBusy.nullable(),
 });
 export type EvalOverviewAgent = z.infer<typeof EvalOverviewAgent>;
@@ -621,7 +614,7 @@ export const EvalCompare = z.object({
   cases_compared: z.number().int(),
   /** Cases equal in diff, PR meta, context and expectations in both snapshots. */
   comparable_cases: z.number().int(),
-  /** The two runs have different dataset versions (AC-80). */
+  /** Some case is not the same in both runs, so it is left out (AC-80). */
   dataset_mismatch: z.boolean(),
   /** newer minus older. */
   deltas: EvalDeltas,

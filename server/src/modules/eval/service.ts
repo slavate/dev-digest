@@ -181,7 +181,7 @@ export class EvalService {
       name: input.name,
       state: input.state,
       diff: input.diff,
-      prMeta: { number, title: input.pr_meta.title, author, description: input.pr_meta.description ?? null },
+      prMeta: { number, title: input.pr_meta.title, author, description: input.pr_meta.description || null },
       context,
       expectations: input.expectations,
       notes: input.notes ?? null,
@@ -201,7 +201,7 @@ export class EvalService {
       name: input.name,
       state: input.state,
       diff: input.diff,
-      prMeta: { title: input.pr_meta.title, description: input.pr_meta.description ?? null },
+      prMeta: { title: input.pr_meta.title, description: input.pr_meta.description || null },
       expectations: input.expectations,
       // The editor does not send notes; a missing field must not erase them.
       notes: input.notes === undefined ? stored.notes : input.notes,

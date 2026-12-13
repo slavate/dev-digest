@@ -10,7 +10,7 @@ import {
   type PromptAssembly,
 } from '@devdigest/shared';
 import { ConflictError, NotFoundError, ValidationError } from '../../platform/errors.js';
-import { canonicalJson } from './config.js';
+import { contentKey } from './dashboard-math.js';
 
 /**
  * SPEC-03 eval data access, cases side: cases, the per-agent state row (dataset version,
@@ -181,10 +181,9 @@ export class EvalRepository {
       if (!old) throw new NotFoundError('Eval case not found');
 
       const prMeta: EvalPrMeta = { ...old.prMeta, title: data.prMeta.title, description: data.prMeta.description };
-      const contentChanged =
-        old.diff !== data.diff ||
-        canonicalJson(old.prMeta) !== canonicalJson(prMeta) ||
-        canonicalJson(old.expectations) !== canonicalJson(data.expectations);
+      const keyOf = (c: Pick<EvalCaseRow, 'diff' | 'prMeta' | 'expectations'>) =>
+        contentKey({ diff: c.diff, pr_meta: c.prMeta, context: old.context, expectations: c.expectations });
+      const contentChanged = keyOf(old) !== keyOf({ ...data, prMeta });
       const stateChanged = old.state !== data.state;
       const bump =
         (old.state === 'confirmed' || data.state === 'confirmed') && (stateChanged || contentChanged);

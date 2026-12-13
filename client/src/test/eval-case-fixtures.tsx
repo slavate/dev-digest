@@ -141,7 +141,6 @@ export function summary(over: Partial<EvalAgentSummary> = {}): EvalAgentSummary 
     sparklines: { recall: [], precision: [], citation_accuracy: [] },
     runs_in_period: 0,
     alert: null,
-    compare: { available: false, current_version: 7, current_skills_changed: false, baseline_run_id: null },
     busy: null,
     ...over,
   };

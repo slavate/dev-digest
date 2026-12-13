@@ -1,15 +1,15 @@
 // Covers: SPEC-03 Evals tab of the agent editor (client).
-// - AC-56 sections and run history; AC-57 metrics of the latest done run of the agent as it is now
+// - AC-56 sections; AC-57 metrics of the latest done run of the agent as it is now
 // - AC-58 passing badge and buttons; AC-59 case rows; AC-60 delete confirmation; AC-61 changed note
 // - AC-62 result of another configuration; AC-63 result line variants in the rows
 // - AC-47 live progress and result without reload; AC-50 version and promoted text
-// - added after the spec: one run button, and the whole tab is about the agent as it is now
+// - added after the spec: one run button, the whole tab is about the agent as it is now, no run history or Compare
 // - EC-4 Cancel while running; EC-7 no cases; EC-23 section errors with Retry, open editor kept
 // - NFR-11 long names truncate with the full text available
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { EvalAgentSummary, EvalCaseListItem, EvalRunDetail, EvalRunSummary } from "@devdigest/shared";
+import type { EvalAgentSummary, EvalCaseListItem, EvalRunDetail } from "@devdigest/shared";
 import {
   AGENT,
   Providers,
@@ -39,7 +39,6 @@ vi.mock("next/navigation", () => ({
 const world = {
   summary: summary() as EvalAgentSummary,
   cases: [] as EvalCaseListItem[],
-  runs: [] as EvalRunSummary[],
   run: {} as Record<string, EvalRunDetail>,
 };
 
@@ -48,7 +47,6 @@ function route(c: Call): Reply {
   if (c.path === "/agents") return { body: [AGENT] };
   if (c.path.startsWith("/agents/a1/eval-summary")) return { body: world.summary };
   if (c.path === "/agents/a1/eval-cases") return { body: world.cases };
-  if (c.path.startsWith("/agents/a1/eval-runs")) return { body: world.runs };
   const run = /^\/eval-runs\/(\w+)$/.exec(c.path);
   if (run && world.run[run[1]!]) return { body: world.run[run[1]!] };
   return undefined;
@@ -70,7 +68,6 @@ beforeEach(() => {
   window.localStorage.clear();
   world.summary = summary();
   world.cases = [];
-  world.runs = [];
   world.run = {};
 });
 afterEach(() => {
@@ -89,21 +86,21 @@ const LATEST: EvalAgentSummary["latest"] = {
 };
 
 describe("EvalsTab sections and metrics (AC-56, AC-57, AC-58)", () => {
-  it("AC-56: the tab shows the metrics section, the cases section and the run history", async () => {
+  it("AC-56: the tab shows the metrics and the cases; run history and Compare are only on the dashboard", async () => {
     world.cases = [listItem()];
-    world.runs = [runSummary()];
     renderTab();
-    // the three sections replace the placeholder
+    // the two sections replace the placeholder
     expect(await screen.findByRole("heading", { name: "Eval metrics" })).toBeInTheDocument();
     // findByRole("heading", { name: "Eval cases" }) is on screen
     expect(await screen.findByRole("heading", { name: "Eval cases" })).toBeInTheDocument();
-    // findByRole("heading", { name: "Run history" }) is on screen
-    expect(await screen.findByRole("heading", { name: "Run history" })).toBeInTheDocument();
-    // and the history lists the run with the Compare button next to it
-    expect(await screen.findByRole("button", { name: "Compare" })).toBeInTheDocument();
+    await screen.findByText("stripe-key-leak");
+    // no table of runs
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    // and nothing to compare
+    expect(screen.queryByRole("button", { name: /Compare/ })).not.toBeInTheDocument();
   });
 
-  it("AC-57: the tiles show the latest done run of the active configuration with deltas, counts and version", async () => {
+  it("AC-57: the tiles show the latest done run of the active configuration with deltas and version", async () => {
     world.summary = summary({ latest: LATEST });
     renderTab();
     const tile = async (label: string) => (await screen.findByText(label)).parentElement as HTMLElement;
@@ -111,14 +108,12 @@ describe("EvalsTab sections and metrics (AC-56, AC-57, AC-58)", () => {
     expect(await tile("RECALL")).toHaveTextContent(/82%.*\+4pt/);
     // Precision with a negative delta, the sign in text
     expect(await tile("PRECISION")).toHaveTextContent(/90%.*-2pt/);
-    // Citation accuracy with the invalid citations under it
-    expect(await tile("CITATION ACCURACY")).toHaveTextContent(/95%/);
-    // tile("CITATION ACCURACY") contains "2 invalid citations"
-    expect(await tile("CITATION ACCURACY")).toHaveTextContent("2 invalid citations");
+    // Citation accuracy is the value alone, as in the design: no invalid count
+    expect((await tile("CITATION ACCURACY")).textContent).toBe("CITATION ACCURACY95%");
+    // and no trend line in the tiles; trends are on the dashboard
+    expect(screen.queryByRole("img", { name: /Metric trend/ })).not.toBeInTheDocument();
     // Traces passed as <passed>/<scored>
     expect(await tile("TRACES PASSED")).toHaveTextContent("7/8");
-    // the run's TP, FP, FN, TN
-    expect(screen.getByText("TP 7 · FP 1 · FN 1 · TN 4")).toBeInTheDocument();
     // the active version and whether it is promoted
     expect(screen.getByText("Current version v7")).toBeInTheDocument();
     // getByText("promoted") is on screen
@@ -134,10 +129,19 @@ describe("EvalsTab sections and metrics (AC-56, AC-57, AC-58)", () => {
     });
     renderTab();
     // the note says what happened and what to do
-    expect(await screen.findByText("Eval cases changed after this run. Run all evals again to update these numbers.")).toBeInTheDocument();
+    expect(await screen.findByText("Eval cases changed after this run. Run all evals again to update metrics.")).toBeInTheDocument();
   });
 
-  it("AC-57: with no done run of the current version every tile shows a dash and the version is named", async () => {
+  it("shows the last available metrics until the current version has a finished run", async () => {
+    world.summary = summary({ latest: LATEST, active: { version: 8, is_promoted: false, hash: "h8", skills_changed: false } });
+    renderTab();
+    // the numbers of v7
+    expect(await screen.findByText("82%")).toBeInTheDocument();
+    // the version line is about the agent as it is now
+    expect(screen.getByText("Current version v8")).toBeInTheDocument();
+  });
+
+  it("AC-57: with no done run at all every tile shows a dash and the version is named", async () => {
     world.summary = summary({ latest: null, active: { version: 8, is_promoted: false, hash: "h8", skills_changed: false } });
     renderTab();
     // the version line says whose numbers are missing
@@ -303,24 +307,25 @@ describe("EvalsTab runs (AC-47, AC-50, EC-4, EC-7)", () => {
   }, 20000);
 
   it.each([
-    [true, "Runs v9 · promoted"],
-    [false, "Runs v9 · not promoted"],
-  ])("AC-50: the version (promoted: %s) is said once, under the run button, and not in every row", async (is_promoted, text) => {
+    [true, "promoted"],
+    [false, "not promoted"],
+  ])("AC-50: the version (promoted: %s) is said once on the tab", async (is_promoted, text) => {
     world.summary = summary({ active: { version: 9, is_promoted, hash: "h9", skills_changed: false } });
     world.cases = [listItem()];
     renderTab();
     await screen.findByText("stripe-key-leak");
-    // one caption on the whole tab
-    expect(screen.getAllByText(text)).toHaveLength(1);
-    // and it is not in the case row
-    expect(within(row("stripe-key-leak")).queryByText(text)).not.toBeInTheDocument();
+    // next to the metrics
+    expect(screen.getByText("Current version v9")).toBeInTheDocument();
+    // with its promoted state
+    expect(screen.getByText(text)).toBeInTheDocument();
+    // and not again under the run button or in the rows
+    expect(screen.queryByText(/Runs v9/)).not.toBeInTheDocument();
   });
 
   it("the tab has one run button, and it runs and shows the agent as it is now, not the promoted version", async () => {
     world.cases = [listItem()];
     world.summary = summary({
       active: { version: 8, is_promoted: false, hash: "h8", skills_changed: false },
-      compare: { available: true, current_version: 8, current_skills_changed: false, baseline_run_id: "run0" },
     });
     world.run.run8 = runDetail({ id: "run8", status: "done" });
     const { user, calls } = renderTab((c) =>
@@ -329,8 +334,6 @@ describe("EvalsTab runs (AC-47, AC-50, EC-4, EC-7)", () => {
     await user.click(await screen.findByRole("button", { name: "Run all evals" }));
     // the run used the current configuration
     expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: "/agents/a1/eval-runs", body: { config: "current" } });
-    // no second run button, although the agent differs from the promoted version
-    expect(screen.queryByRole("button", { name: /^Compare v/ })).not.toBeInTheDocument();
     const summaries = calls.filter((c) => c.path.startsWith("/agents/a1/eval-summary"));
     // every number on the tab is asked for the current configuration
     expect(summaries.every((c) => c.path.endsWith("&config=current"))).toBe(true);
@@ -404,15 +407,6 @@ describe("EvalsTab failures (EC-23)", () => {
     await user.click(screen.getByRole("button", { name: "Retry" }));
     // Retry brings the sections back
     expect(await screen.findByRole("heading", { name: "Eval metrics" })).toBeInTheDocument();
-  });
-
-  it("EC-23: a failed run history shows an error with Retry while the cases stay", async () => {
-    world.cases = [listItem()];
-    renderTab((c) => (c.path.startsWith("/agents/a1/eval-runs") ? apiError(500, "down") : undefined));
-    // the history has its own error
-    expect(await screen.findByText("Could not load this section.")).toBeInTheDocument();
-    // and the cases are still listed
-    expect(await screen.findByText("stripe-key-leak")).toBeInTheDocument();
   });
 
   it("EC-23: a failed refresh does not close the open case editor or lose the typed text", async () => {

@@ -4,7 +4,7 @@ import { useId } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { EvalOverviewAgent } from "@devdigest/shared";
-import { Icon, Sparkline } from "@devdigest/ui";
+import { Icon } from "@devdigest/ui";
 import { METRIC_COLOR, METRIC_NAMES, formatPercent, formatRanAt, versionLabelWithMarker } from "@/lib/eval";
 import { s } from "./styles";
 
@@ -49,9 +49,6 @@ export function AgentRow({ agent }: { agent: EvalOverviewAgent }) {
           {lastLine}
         </div>
       </div>
-      <span style={s.spark} role="img" aria-label={t("overview.recallTrend", { name: agent.name })}>
-        <Sparkline data={agent.recall_sparkline} color={METRIC_COLOR.recall} w={84} h={28} />
-      </span>
       {/* Read as the link's description: the label above would otherwise hide the numbers. */}
       <div id={detailsId} style={s.metrics}>
         {METRIC_NAMES.map((m) => (

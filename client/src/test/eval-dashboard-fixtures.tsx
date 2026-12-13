@@ -158,7 +158,6 @@ export function summary(over: Partial<EvalAgentSummary> = {}): EvalAgentSummary 
     sparklines: { recall: [0.7, 0.75], precision: [0.8, 0.86], citation_accuracy: [0.9, 0.9] },
     runs_in_period: 5,
     alert: null,
-    compare: { available: false, current_version: 7, current_skills_changed: false, baseline_run_id: null },
     busy: null,
     ...over,
   };
@@ -175,7 +174,6 @@ export function overviewAgent(over: Partial<EvalOverviewAgent> = {}): EvalOvervi
     skills_changed: false,
     latest_run: run(),
     metrics: { recall: 0.75, precision: 0.86, citation_accuracy: 0.9 },
-    recall_sparkline: [0.7, 0.75],
     busy: null,
     ...over,
   };

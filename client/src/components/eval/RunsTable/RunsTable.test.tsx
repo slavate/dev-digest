@@ -3,7 +3,6 @@
 // - AC-54: the `skills changed` marker on the version label
 // - NFR-4: run cost as total, as lower bound with the case count, or "—"
 // - AC-74: selection of at most two done/partial runs, count, Compare enabled at exactly two
-// - AC-64: the same table is reusable under another title (Evals tab) with the same Compare
 // - AC-90: a row opens by mouse and keyboard, apart from its checkbox, and lists every case
 // - AC-91: the reason of an unknown case cost
 // - NFR-11: a long model id is truncated with the full text in the title
@@ -49,11 +48,11 @@ const RUNS = [
   run({ id: "run6", agent_version: 2, started_at: "2026-05-24T09:14:00.000Z" }),
 ];
 
-function renderTable(runs = RUNS, props: { title?: string; onCompare?: (a: string, b: string) => void } = {}) {
+function renderTable(runs = RUNS, props: { onCompare?: (a: string, b: string) => void } = {}) {
   const onCompare = props.onCompare ?? vi.fn();
   render(
     <Providers>
-      <RunsTable runs={runs} onCompare={onCompare} title={props.title} />
+      <RunsTable runs={runs} onCompare={onCompare} />
     </Providers>,
   );
   return { onCompare };
@@ -159,15 +158,13 @@ describe("RunsTable", () => {
     expect(compare).toBeDisabled();
   });
 
-  it("AC-64: the same table works under the Evals tab title, with the same selection and Compare", async () => {
+  it("AC-74: any two finished versions can be compared, not only the active one", async () => {
     const user = userEvent.setup();
-    const { onCompare } = renderTable(RUNS, { title: "Run history" });
-    // the title is the caller's
-    expect(screen.getByRole("heading", { name: "Run history" })).toBeInTheDocument();
+    const { onCompare } = renderTable();
     await user.click(screen.getByRole("checkbox", { name: /Select run v6 from/ }));
     await user.click(screen.getByRole("checkbox", { name: /Select run v2 from/ }));
     await user.click(screen.getByRole("button", { name: "Compare" }));
-    // any two finished versions can be compared, not only the active one
+    // Compare gets the two selected runs
     expect(onCompare).toHaveBeenCalledWith("run2", "run6");
   });
 

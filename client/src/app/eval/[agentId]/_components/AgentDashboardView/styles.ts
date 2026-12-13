@@ -73,8 +73,6 @@ export const s = {
   cardValue: { fontSize: 38, fontWeight: 700, letterSpacing: "-0.02em" } satisfies CSSProperties,
   cardPct: { fontSize: 20, color: "var(--text-muted)", marginLeft: 2 } satisfies CSSProperties,
   delta: { display: "inline-flex", alignItems: "center", gap: 3, fontSize: 14, fontWeight: 600 } satisfies CSSProperties,
-  cardMeta: { marginTop: 12, fontSize: 12.5, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 3 } satisfies CSSProperties,
-  counts: { display: "flex", flexWrap: "wrap", gap: "2px 12px" } satisfies CSSProperties,
   note: { marginTop: 12, fontSize: 12.5, color: "var(--text-muted)" } satisfies CSSProperties,
   section: {
     background: "var(--bg-elevated)",

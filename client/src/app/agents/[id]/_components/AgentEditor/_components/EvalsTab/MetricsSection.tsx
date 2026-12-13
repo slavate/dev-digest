@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { EvalAgentSummary, EvalMetricName } from "@devdigest/shared";
 import { Badge, Icon } from "@devdigest/ui";
+import { srOnly } from "@/components/eval/utils";
 import {
   METRIC_COLOR,
   METRIC_NAMES,
@@ -18,7 +19,7 @@ import { s } from "./styles";
 const TONE_COLOR = { up: "var(--ok)", down: "var(--crit)", flat: "var(--text-muted)" } as const;
 const TONE_MARK = { up: "▲", down: "▼", flat: "" } as const;
 
-/** AC-57, EC-25: the latest `done` run of the agent as it is now; "—" when there is none. */
+/** AC-57, EC-25: the latest `done` run of the agent as it is now, else of any version; "—" when there is none. */
 export function MetricsSection({ agentId, summary }: { agentId: string; summary: EvalAgentSummary }) {
   const t = useTranslations("eval");
   const { latest, active } = summary;
@@ -45,13 +46,12 @@ export function MetricsSection({ agentId, summary }: { agentId: string; summary:
             name={m}
             value={latest?.metrics[m] ?? null}
             delta={latest?.deltas[m] ?? null}
-            sub={m === "citation_accuracy" && run?.invalid_citations != null ? t("evalsTab.invalidCitations", { count: run.invalid_citations }) : null}
           />
         ))}
         <div style={s.card}>
           <div style={s.cardLabel}>{t("evalsTab.tracesPassed")}</div>
           <div style={s.cardValueRow}>
-            <span className="tnum" style={s.cardValue}>
+            <span className="tnum" style={{ ...s.cardValue, color: "var(--text-secondary)" }}>
               {run && run.cases_scored > 0 ? `${run.cases_passed}/${run.cases_scored}` : NO_VALUE}
             </span>
           </div>
@@ -67,16 +67,13 @@ export function MetricsSection({ agentId, summary }: { agentId: string; summary:
         >
           {t(active.is_promoted ? "version.promoted" : "version.notPromoted")}
         </Badge>
-        {run && run.tp != null && (
-          <span className="mono">{t("evalsTab.counts", { tp: run.tp, fp: run.fp ?? 0, fn: run.fn ?? 0, tn: run.tn ?? 0 })}</span>
-        )}
       </div>
       {latest?.dataset_stale && <div style={s.note}>{t("evalsTab.datasetStale")}</div>}
     </section>
   );
 }
 
-function MetricTile({ name, value, delta, sub }: { name: EvalMetricName; value: number | null; delta: number | null; sub: string | null }) {
+function MetricTile({ name, value, delta }: { name: EvalMetricName; value: number | null; delta: number | null }) {
   const t = useTranslations("eval");
   const tone = deltaTone(delta);
   return (
@@ -88,12 +85,14 @@ function MetricTile({ name, value, delta, sub }: { name: EvalMetricName; value: 
         </span>
         {delta != null && (
           <span className="tnum" style={{ ...s.delta, color: TONE_COLOR[tone] }}>
-            <span aria-hidden>{TONE_MARK[tone]}</span>
-            {formatPoints(delta)}
+            {/* The arrow is the sign on screen; screen readers get it in the text. */}
+            <span aria-hidden="true">
+              {TONE_MARK[tone]} {formatPoints(Math.abs(delta)).replace("+", "")}
+            </span>
+            <span style={srOnly}>{formatPoints(delta)}</span>
           </span>
         )}
       </div>
-      {sub && <div style={s.cardSub}>{sub}</div>}
     </div>
   );
 }

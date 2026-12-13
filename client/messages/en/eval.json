@@ -149,7 +149,6 @@
     "tracesPassed": "TRACES PASSED",
     "passing": "{passed} / {total} passing",
     "runAll": "Run all evals",
-    "runHistory": "Run history",
     "draftBadge": "Draft",
     "changedSinceRun": "case changed since last run",
     "runCaseLabel": "Run case {name}",
@@ -162,9 +161,7 @@
     "cancelRun": "Cancel run",
     "cancelling": "Cancelling…",
     "currentVersion": "Current version {label}",
-    "datasetStale": "Eval cases changed after this run. Run all evals again to update these numbers.",
-    "counts": "TP {tp} · FP {fp} · FN {fn} · TN {tn}",
-    "invalidCitations": "{count, plural, one {# invalid citation} other {# invalid citations}}",
+    "datasetStale": "Eval cases changed after this run. Run all evals again to update metrics.",
     "deleteConfirm": {
       "title": "Delete eval case?",
       "body": "Delete {name}? Results of earlier runs are kept.",
@@ -213,8 +210,7 @@
       "fp": "FP",
       "fn": "FN",
       "tn": "TN"
-    },
-    "invalidCitations": "invalid citations"
+    }
   },
   "status": {
     "case": {
@@ -261,7 +257,6 @@
     "promotedMark": "promoted",
     "notRunWith": "not run with {current} · last run {last}",
     "runs": "Runs {label} · {promoted, select, true {promoted} other {not promoted}}",
-    "compareButton": "Compare {label}",
     "promoteButton": "Promote {label}"
   },
   "period": {
@@ -375,8 +370,6 @@
       "confirm": "Promote",
       "cancel": "Cancel"
     },
-    "running": "Running {label} on the eval set…",
-    "noResult": "The compare run ended without a result, so there is nothing to compare.",
     "loading": "Loading the comparison…",
     "error": "Could not load the comparison."
   },
@@ -390,7 +383,6 @@
     "lastRun": "Last run {version} · {time} · {passed}/{scored} pass",
     "neverRun": "never run",
     "openAgent": "Open the eval dashboard of {name}",
-    "recallTrend": "Recall trend of {name}",
     "emptyAgents": "No agents yet. Create an agent to start evaluating it.",
     "emptyRuns": "No eval runs yet. Run all agents to fill this table.",
     "loading": "Loading the eval dashboard…",
@@ -407,8 +399,7 @@
     "trendTitle": "Metric trend",
     "trendEmpty": "No finished run of {version} in this period yet. Run eval to see the trend.",
     "trendEmptyPeriod": "No runs in this period.",
-    "cardVersion": "{label} · {promoted, select, true {promoted} other {not promoted}}",
-    "datasetStale": "Eval cases changed after this run. Run eval again to update these numbers.",
+    "datasetStale": "Eval cases changed after this run. Run eval again to update metrics.",
     "noDoneRun": "No finished run of {version} yet.",
     "draftsNote": "{count, plural, one {# draft is} other {# drafts are}} not included in runs.",
     "runsDisabledNoCases": "Add and confirm at least one eval case to run.",
@@ -477,7 +468,6 @@
     "warning": "This also deletes the agent's eval cases, eval runs and promoted configuration."
   },
   "runControls": {
-    "announce": "Eval run finished: {status}",
-    "noBaseline": "There is no finished run of the promoted version to compare against yet."
+    "announce": "Eval run finished: {status}"
   }
 }

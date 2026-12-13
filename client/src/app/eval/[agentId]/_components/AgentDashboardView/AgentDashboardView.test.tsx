@@ -1,6 +1,6 @@
 // Covers:
 // - AC-71: breadcrumb, All agents link, name and model chip, subtitle, agent picker, period menu, Run eval with its version text
-// - AC-72: the three cards (value, delta, sparkline, TP/FP/FN/TN, invalid citations, version and promoted, stale-dataset note) and the trend
+// - AC-72: the three cards as in the design (value, delta, sparkline), the stale-dataset note and the trend
 // - AC-75: the period menu (7, 30, 90, All; default 30; kept in the URL; invalid value reads as 30) and what it filters
 // - AC-76: the rendered text of the alert, for each cause, with and without improved metrics
 // - AC-81: ?compare=<a>,<b> reopens the Compare modal on load
@@ -108,46 +108,35 @@ describe("AgentDashboardView header (AC-71)", () => {
 });
 
 describe("AgentDashboardView cards and trend (AC-72, EC-8)", () => {
-  it("AC-72: each card shows value, delta in points, counts of the latest run, and the active version", async () => {
+  it("AC-72: each card shows only its name, value and change, as in the design", async () => {
     renderView();
     await screen.findByRole("heading", { level: 1, name: "Security Reviewer" });
-    // recall went up 4 points; the counts of the run
+    // the value of the latest run
     expect(card("Recall")).toHaveTextContent(/75%/);
     // recall went up four points
     expect(card("Recall")).toHaveTextContent("+4pt");
-    // the counts of the run
-    expect(card("Recall")).toHaveTextContent("TP 6FP 1FN 2TN 1");
     // precision went down
     expect(card("Precision")).toHaveTextContent(/86%/);
     // precision went down two points
     expect(card("Precision")).toHaveTextContent("-2pt");
-    // the citation card also has the invalid citations, and no delta (null)
-    expect(card("Citation accuracy")).toHaveTextContent(/90%/);
-    // the citation card also shows the invalid citations
-    expect(card("Citation accuracy")).toHaveTextContent("1 invalid citations");
-    // the version label and whether it is promoted
-    expect(card("Recall")).toHaveTextContent("v7 · promoted");
+    // no baseline value: the number alone, and no version, counts or invalid citations in any card
+    expect(card("Citation accuracy").textContent).toBe("CITATION ACCURACY90%");
   });
 
-  it("AC-72: marks a version with changed skills as not promoted, and notes that the run used an older dataset", async () => {
+  it("AC-72: notes that the cases changed after the shown run", async () => {
     const base = summary();
     renderView([
       [
         SUMMARY,
         () =>
           summary({
-            active: { version: 8, is_promoted: false, hash: "h8", skills_changed: true },
             latest: { ...base.latest!, dataset_stale: true, run: { ...base.latest!.run, dataset_version: 2 } },
             dataset_version: 3,
           }),
       ],
     ]);
-    // the label carries the marker and the promoted state
-    await screen.findByRole("heading", { level: 1, name: "Security Reviewer" });
-    // the version label carries the marker and the promoted state
-    expect(card("Recall")).toHaveTextContent("v8 · skills changed · not promoted");
     // the stale note says what happened and what to do
-    expect(screen.getByText("Eval cases changed after this run. Run eval again to update these numbers.")).toBeInTheDocument();
+    expect(await screen.findByText("Eval cases changed after this run. Run eval again to update metrics.")).toBeInTheDocument();
   });
 
   it("AC-72: shows the trend chart with a legend of the three metrics", async () => {

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
-/** Co-located styles of the run controls and the Compare v<n> button.
-    Both components render into a wrapping flex row of their caller. Only the buttons may set widths there:
+/** Co-located styles of the run controls.
+    They render into a wrapping flex row of their caller. Only the buttons may set widths there:
     `width: 0` + `minWidth: "100%"` keeps a text out of the width, so the buttons never move when it changes. */
 export const s = {
   wrap: { display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 4 } satisfies CSSProperties,

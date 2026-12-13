@@ -8,7 +8,6 @@ import { Button, Dropdown, ErrorState, Icon, Skeleton } from "@devdigest/ui";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-shell/PageShell";
 import { CompareModal } from "@/components/eval/CompareModal/CompareModal";
-import { CompareVersionButton } from "@/components/eval/RunControls/CompareVersionButton";
 import { RunControls } from "@/components/eval/RunControls/RunControls";
 import { RunsTable } from "@/components/eval/RunsTable/RunsTable";
 import { useCompareParam } from "@/components/eval/use-compare-param";
@@ -119,7 +118,6 @@ export function AgentDashboardView({ agentId }: { agentId: string }) {
                 onClick: () => setPeriod(p),
               }))}
             />
-            <CompareVersionButton agentId={agentId} summary={summary} />
             <RunControls agentId={agentId} summary={summary} />
           </div>
         </div>

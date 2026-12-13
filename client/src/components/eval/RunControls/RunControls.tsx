@@ -57,7 +57,8 @@ export function RunControls({ agentId, summary, label, kind = "primary", config 
         >
           {label ?? t("agentDashboard.runEval")}
         </Button>
-        <span style={s.caption}>{runsVersionText(t, active.version, active.is_promoted)}</span>
+        {/* The Evals tab names its one version above the button. */}
+        {config === "active" && <span style={s.caption}>{runsVersionText(t, active.version, active.is_promoted)}</span>}
       </div>
 
       {reason && (

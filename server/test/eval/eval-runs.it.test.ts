@@ -4,7 +4,7 @@
 // - run status and failures: done/partial/failed (AC-46), a failing case (EC-1), a missing key (EC-2),
 //   promote only a done run (EC-3, EC-26), cancel (EC-4), busy agent (EC-5), restart reaper (EC-6),
 //   no confirmed case (EC-7)
-// - Compare availability (AC-51, EC-19), promote (AC-53), compare over comparable cases (AC-80), EC-21
+// - a rename keeps the promoted configuration (EC-19), promote (AC-53), compare over comparable cases (AC-80), EC-21
 // - Run all agents (AC-70, EC-24), unknown cost reasons (AC-91), agent delete (EC-18)
 // - rate limit of the three LLM routes and no LLM call on reads (NFR-2), no reviews/findings/agent_runs (NFR-5)
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -20,6 +20,7 @@ import {
   addSkill,
   buildEvalApp,
   call,
+  caseBody,
   makeAgent,
   promptOf,
   runAndWait,
@@ -256,10 +257,10 @@ d('eval pipeline: runs, promotion, compare (Testcontainers pg)', () => {
       expect(await read('current')).toMatchObject({ active: { version: 1, is_promoted: true }, latest: { run: { id: promoted.id } } });
 
       await call(e.app, 'PUT', `/agents/${agent.id}`, { system_prompt: 'PROMPT-NEW' });
-      // the changed agent has no result yet, and the promoted run is not shown as one
+      // the changed agent has no result yet: the last metrics are shown with their version, but no case counts as passing
       expect(await read('current')).toMatchObject({
         active: { version: 2, is_promoted: false },
-        latest: null,
+        latest: { run: { id: promoted.id, agent_version: 1 } },
         counts: { passing: 0 },
       });
 
@@ -276,8 +277,8 @@ d('eval pipeline: runs, promotion, compare (Testcontainers pg)', () => {
           { run_id: changed.id, agent_version: 2, is_promoted: false },
         ],
       });
-      // the sparklines of the cards stay on the promoted version
-      expect(dashboard.sparklines.recall).toHaveLength(1);
+      // the cards' sparklines follow the trend
+      expect(dashboard.sparklines.recall).toEqual(dashboard.trend.map((p: { recall: number | null }) => p.recall));
       // an unknown configuration is refused
       expect((await call(e.app, 'GET', `/agents/${agent.id}/eval-summary?config=latest`)).status).toBe(422);
     });
@@ -504,35 +505,18 @@ d('eval pipeline: runs, promotion, compare (Testcontainers pg)', () => {
 
   // ---- promotion and Compare ---------------------------------------------------------------------------------------
 
-  it('AC-51: Compare is available only while a promoted configuration exists and the current snapshot differs from it', async () => {
-    await withApp(pg, {}, async (e) => {
-      const agent = await makeAgent(e.app, { system_prompt: 'PROMPT-OLD' });
-      await addCase(e.app, agent.id);
-      const run = await runAndWait(e.app, agent.id);
-      expect((await summary(e, agent.id)).compare.available).toBe(false); // nothing promoted
-
-      await call(e.app, 'POST', `/eval-runs/${run.id}/promote`);
-      expect((await summary(e, agent.id)).compare.available).toBe(false); // identical
-
-      await call(e.app, 'PUT', `/agents/${agent.id}`, { system_prompt: 'PROMPT-NEW' });
-      expect((await summary(e, agent.id)).compare).toEqual({
-        available: true,
-        current_version: 2,
-        current_skills_changed: false,
-        baseline_run_id: run.id,
-      });
-
-      await call(e.app, 'PUT', `/agents/${agent.id}`, { system_prompt: 'PROMPT-OLD' }); // back to the promoted text
-      expect((await summary(e, agent.id)).compare.available).toBe(false);
-    });
-  });
-
-  it('EC-19: a rename raises the agent version but gives no Compare', async () => {
+  it('EC-19: a rename raises the agent version but the agent stays the promoted one; a prompt change does not', async () => {
     await withApp(pg, {}, async (e) => {
       const { agent } = await promotedAgent(e);
+      const current = async () => (await call(e.app, 'GET', `/agents/${agent.id}/eval-summary?config=current`)).body.active;
       const renamed = await call(e.app, 'PUT', `/agents/${agent.id}`, { name: 'a better name' });
       expect(renamed.body.version).toBe(2);
-      expect((await summary(e, agent.id)).compare).toMatchObject({ available: false, current_version: 2 });
+      // the version grew, the promoted configuration is still the same
+      expect(await current()).toMatchObject({ version: 2, is_promoted: true });
+
+      await call(e.app, 'PUT', `/agents/${agent.id}`, { system_prompt: 'PROMPT-NEW' });
+      // another prompt is another configuration
+      expect(await current()).toMatchObject({ version: 3, is_promoted: false });
     });
   });
 
@@ -600,6 +584,33 @@ d('eval pipeline: runs, promotion, compare (Testcontainers pg)', () => {
       const [row] = await db().select().from(t.evalRuns).where(eq(t.evalRuns.id, run.id));
       expect(row!.config.system_prompt).toBe('PROMPT-NEW');
       expect(promptOf(e.llm, 1)).toContain('PROMPT-NEW');
+    });
+  });
+
+  it('saving a case without a description changes nothing, and Compare covers all cases without a mismatch when they are the same', async () => {
+    await withApp(pg, {}, async (e) => {
+      const agent = await makeAgent(e.app);
+      const a = await addCase(e.app, agent.id, { name: 'a' });
+      const run1 = await runAndWait(e.app, agent.id);
+
+      const saved = await call(e.app, 'PUT', `/eval-cases/${a.id}`, {
+        ...caseBody({ name: 'a' }),
+        diff: `${DIFF}\n\n`,
+        pr_meta: { title: 'Add config', description: '' }, // what the editor sends for "no description"
+      });
+      // the empty description stays "not set"
+      expect(saved.body.pr_meta.description).toBeNull();
+      // and the run is not outdated
+      expect((await summary(e, agent.id)).latest.dataset_stale).toBe(false);
+
+      const b = await addCase(e.app, agent.id, { name: 'b' });
+      await call(e.app, 'DELETE', `/eval-cases/${b.id}`);
+      const run2 = await runAndWait(e.app, agent.id);
+      // the case set number grew twice
+      expect(run2.dataset_version).toBe(run1.dataset_version + 2);
+      const cmp = (await call(e.app, 'GET', `/agents/${agent.id}/eval-compare?a=${run1.id}&b=${run2.id}`)).body;
+      // but the case is the same in both runs
+      expect(cmp).toMatchObject({ dataset_mismatch: false, comparable_cases: 1 });
     });
   });
 

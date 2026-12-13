@@ -231,6 +231,24 @@ describe('comparableCases', () => {
     expect(comparableCases(a, b).map((c) => c.case_ref)).toEqual(['same']);
   });
 
+  it('a missing or empty description and line breaks at the end of the diff do not make a case different', () => {
+    const meta = { title: 'T', number: 1, author: null };
+    const a = [
+      result('description', { pr_meta: { ...meta, description: null } }),
+      result('line-breaks', { diff: '+x' }),
+      result('spaces', { diff: '+x' }),
+      result('inner', { diff: '+x\n+y' }),
+    ];
+    const b = [
+      result('description', { pr_meta: { ...meta, description: '' } }),
+      result('line-breaks', { diff: '+x\n\r\n\n' }),
+      result('spaces', { diff: '+x  ' }),
+      result('inner', { diff: '+x\n\n+y' }),
+    ];
+    // only the first two are the same case; other spaces and line breaks inside the diff still count
+    expect(comparableCases(a, b).map((c) => c.case_ref)).toEqual(['description', 'line-breaks']);
+  });
+
   it('AC-80: no common case gives no pairs', () => {
     // the modal then shows "—" and says so
     expect(comparableCases([result('x')], [result('y')])).toEqual([]);

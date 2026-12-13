@@ -28,12 +28,10 @@ export interface RunsTableProps {
   runs: readonly EvalRunSummary[];
   /** Called with the two selected run ids when Compare is pressed. */
   onCompare: (a: string, b: string) => void;
-  /** Heading; defaults to "Recent runs". */
-  title?: string;
 }
 
 /** The run history (AC-73, AC-74, AC-90): selection of two runs, Compare, expandable case list. */
-export function RunsTable({ runs, onCompare, title }: RunsTableProps) {
+export function RunsTable({ runs, onCompare }: RunsTableProps) {
   const t = useTranslations("eval");
   const tableId = useId();
   const [picked, setPicked] = useState<string[]>([]);
@@ -52,7 +50,7 @@ export function RunsTable({ runs, onCompare, title }: RunsTableProps) {
       <div style={s.header}>
         <h3 id={`${tableId}-title`} style={s.title}>
           <Icon.History size={14} aria-hidden="true" />
-          {title ?? t("runsTable.title")}
+          {t("runsTable.title")}
         </h3>
         {selected.length > 0 && <span style={s.selected}>{t("runsTable.selected", { count: selected.length })}</span>}
         <span style={s.spacer} />

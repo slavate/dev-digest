@@ -68,7 +68,6 @@ export const s = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   } satisfies CSSProperties,
-  spark: { flex: "none", width: 88, display: "flex", justifyContent: "center" } satisfies CSSProperties,
   metrics: { flex: "none", display: "flex", gap: 22 } satisfies CSSProperties,
   metric: { width: 56, textAlign: "center" } satisfies CSSProperties,
   metricLabel: { fontSize: 10.5, fontWeight: 600, letterSpacing: "0.08em", color: "var(--text-muted)" } satisfies CSSProperties,

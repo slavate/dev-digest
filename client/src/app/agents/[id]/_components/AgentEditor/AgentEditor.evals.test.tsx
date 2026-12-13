@@ -71,8 +71,8 @@ async function openEvals() {
     </Providers>,
   );
   await screen.findByRole("button", { name: "Run all evals" });
-  // before the change the run button runs v7
-  expect(screen.getByText("Runs v7 · promoted")).toBeInTheDocument();
+  // before the change the tab is about v7
+  expect(screen.getByText("Current version v7")).toBeInTheDocument();
   return user;
 }
 
@@ -85,7 +85,7 @@ describe("Evals tab after a configuration change", () => {
     await screen.findByText("Saved (v8)");
     await user.click(screen.getByRole("button", { name: "Evals" }));
     // the summary was read again, not taken from the cache
-    expect(await screen.findByText("Runs v8 · not promoted")).toBeInTheDocument();
+    expect(await screen.findByText("Current version v8")).toBeInTheDocument();
   });
 
   it("linking a skill makes the Evals tab run v8 at once", async () => {
@@ -94,7 +94,7 @@ describe("Evals tab after a configuration change", () => {
     await user.click(await screen.findByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Evals" }));
     // skills are part of the configuration, so the summary was read again
-    expect(await screen.findByText("Runs v8 · not promoted")).toBeInTheDocument();
+    expect(await screen.findByText("Current version v8")).toBeInTheDocument();
   });
 
   it.each(["edited", "deleted"])("a skill that is %s makes the cached summary of every agent stale", async (how) => {
