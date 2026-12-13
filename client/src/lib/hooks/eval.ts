@@ -5,7 +5,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type {
   EvalAgentSummary,
@@ -48,6 +48,9 @@ export const evalKeys = {
   caseLinks: (reviewId: string) => ["eval", "case-links", reviewId] as const,
   prefill: (findingId: string) => ["eval", "prefill", findingId] as const,
 };
+
+/** After a change of an agent or a skill: the eval summaries say which configuration can be compared (AC-51). */
+export const invalidateEval = (qc: QueryClient) => void qc.invalidateQueries({ queryKey: evalKeys.all });
 
 const isBusy = (b: EvalBusy | null | undefined) => b != null;
 

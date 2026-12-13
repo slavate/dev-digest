@@ -3,6 +3,7 @@
 
 import { queryOptions, useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "../api";
+import { invalidateEval } from "./eval";
 import type { AgentSkillLink, Skill, SkillSource, SkillVersion } from "@devdigest/shared";
 
 export type SkillInput = Pick<Skill, "name" | "description" | "type" | "body">;
@@ -10,10 +11,11 @@ export type SkillInput = Pick<Skill, "name" | "description" | "type" | "body">;
 export type CreateSkillInput = SkillInput & { source: Extract<SkillSource, "manual" | "imported_file" | "extracted"> };
 export type SkillLinkInput = Pick<AgentSkillLink, "skill_id" | "enabled">;
 
-/** Agents are invalidated too: their `skill_count` depends on skills. */
+/** Agents and eval are invalidated too: `skill_count` and the eval configuration depend on skills. */
 function invalidateSkills(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: ["skills"] });
   qc.invalidateQueries({ queryKey: ["agents"] });
+  invalidateEval(qc);
 }
 
 /** Every skill key starts with "skills", so `invalidateSkills` also refreshes version history. */
@@ -95,6 +97,7 @@ export function useSetAgentSkills(agentId: string) {
       if (qc.isMutating({ mutationKey: key }) > 1) return;
       qc.invalidateQueries({ queryKey: key });
       qc.invalidateQueries({ queryKey: ["agents"] });
+      invalidateEval(qc);
     },
   });
 }
