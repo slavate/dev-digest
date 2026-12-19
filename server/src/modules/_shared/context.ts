@@ -2,8 +2,8 @@ import type { FastifyRequest } from 'fastify';
 import type { Container } from '../../platform/container.js';
 
 export interface RequestContext {
-  workspaceId: string;
-  userId: string;
+  readonly workspaceId: string;
+  readonly userId: string;
 }
 
 /**
