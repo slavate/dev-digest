@@ -19,6 +19,7 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-12-04 — A "returns 404" test for a new route passes before the route exists, because Fastify answers 404 for unknown paths — `test/reviews.it.test.ts` `GET /runs/:id` — assert `error.code` (`not_found`) and the message, so the test can fail first.
 
 ## Codebase Patterns
+- 2026-12-19 — `modules/ci` and `modules/runs` came from upstream `reference/full-build`, whose CI export targets a different runner (`uses: ./agent-runner`, unquoted YAML, gunzip on a ZIP artifact), so `generators.ts`, `actions-client.ts` and `zip.ts` differ from upstream on purpose; their services also query Drizzle directly, which raised the depcruise count from 18 to 28 — `modules/ci/generators.ts` `workflowYaml`, `modules/runs/service.ts` — do not re-copy these files from upstream; move the queries to repositories before counting the layering as clean.
 - 2026-12-13 — One eval run is noisy: the same prompt, model and temperature 0 gave 5/8 and then 8/8 cases (recall 80% → 100%, precision 44% → 71%), and Promote marks a configuration, so the baseline is its latest `done` run, not the run that was clicked — `modules/eval/dashboard-math.ts` `pickBaseline`, `docs/eval-sensitivity-security-reviewer.md` — repeat a run before you trust a difference under about 30 points.
 - 2026-12-06 — Repo clones are a read-only mirror: `sync()` does `fetch` + `reset --hard origin/<branch>`, so any file written into `server/clones/` is silently wiped on the next resync — server/src/adapters/git/simple-git.ts `sync` — never use the clone as an edit surface (SPEC-01 Project Context made docs view-only for this reason); persisting edits needs a GitHub commit flow.
 
@@ -76,6 +77,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 ## Session Notes
 
 ## Open Questions
+
+- 2026-12-19 — Exporting a second agent (or a renamed one) to the same repo adds a second YAML to `.devdigest/agents/`, and the runner fails every PR unless it finds exactly one; `commitFiles` cannot delete the old file — `modules/ci/service.ts` `export`, `agent-runner/src/manifest.ts` `findManifestPath` — open, found by reading: make the runner accept several manifests (upstream `lesson-7-lab/multiagents-finish` does) before offering multi-agent export.
 
 - 2026-12-04 — Supersedes 2026-12-04 (PR listed but never opened may be reviewed on an empty diff): resolved on the server side — `executeRuns` now fails every queued run with "Empty diff…" before the intent and review LLM calls — `modules/reviews/run-executor.ts`, `test/reviews.it.test.ts` — non-UI callers should still load `GET /pulls/:id` first so the files exist.
 
