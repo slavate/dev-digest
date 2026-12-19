@@ -27,6 +27,14 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Codebase Patterns
 
+- 2026-12-13 — Supersedes 2026-12-13 ("Compare v<n>" only on `/eval/[agentId]`): the button is removed everywhere at the user's request, together with `EvalAgentSummary.compare`; a changed agent is run with Run all evals on its Evals tab, then compared and promoted from Recent runs on `/eval/[agentId]`; the dashboard cards show only value, change and trend line, as in `specs/designs/SPEC-03/dashboard-agent.png` — `AgentDashboardView.tsx`, `MetricCards.tsx` — don't bring them back from SPEC-03 (AC-51, AC-54, AC-72).
+
+- 2026-12-13 — User correction: the Evals tab must match `specs/designs/SPEC-03/evals-tab.png`, so its run history, Compare button and the caption under Run all evals were removed although SPEC-03 (AC-56, AC-64) asks for them; its cards show the last finished run of any version until the current one has its own; the `/eval` agents list has no trend line — `EvalsTab.tsx`, `MetricsSection.tsx`, server `read-models.ts` `summary` — where the spec and the design PNG differ on what is visible, ask before building the extra part.
+
+- 2026-12-13 — User decision (overrides parts of SPEC-03): the agent's Evals tab and the case editor are about the agent as it is now, with one run button and the version not repeated in every case row; `/eval` and `/eval/[agentId]` stay on the promoted version, except the Metric trend, which shows every version — `evalSummaryQueryOptions(…, "current")`, `RunControls` `config` — don't "fix" them back to the spec; pass the same config to the summary and the run. "Compare v<n>" in the entry below is now only on `/eval/[agentId]`.
+
+- 2026-12-13 — A mutation that changes an agent's configuration (agent fields, linked skills, a skill's body) must also refresh the eval queries: without it the Evals tab showed the cached summary and no "Compare v<n>" button for up to 30 s (global `staleTime` in `src/lib/providers.tsx`) — `src/lib/hooks/eval.ts` `invalidateEval`, called from `hooks/agents.ts` and `hooks/skills.ts` — call it in any new mutation of that kind, and test it with `staleTime: 30_000`: the fixture's `newClient()` uses 0, which refetches on every mount and hides the bug (`AgentEditor.evals.test.tsx`).
+- 2026-12-13 — Supersedes 2026-11-20 (`vendor/shared` differs in 5 files): the two copies are now identical and a server unit test fails on any difference — `server/test/eval/vendor-shared-sync.test.ts` — copy every contract change to both sides in the same commit.
 - 2026-12-05 — User correction: when a task comes with mockups, build everything shown in them, including parts the brief calls optional (Blast radius Graph view, "Prior PRs touching these files", refresh after Resync); shipping only the core and listing the rest as "skipped" was rejected — `pulls/[number]/_components/BlastRadiusCard` — compare the rendered card with the mockup PNGs (CDP screenshot) before reporting done.
 - 2026-12-05 — The Overview grid column is ~496px wide at any window width (page max-width), so the Blast radius stats row + Tree|Graph toggle have ~458px; four stats with 2-digit counts only fit with 10px gaps and 9px toggle padding — `BlastRadiusCard/styles.ts` `stats`, `segmentFor` — measure with `getBoundingClientRect` over CDP before changing sizes or adding a stat.
 
@@ -50,6 +58,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Tool & Library Notes
 
+- 2026-12-13 — Recharts can be tested in jsdom: `ResponsiveContainer` reads its size from `getBoundingClientRect`, so a spy that returns a size only for `.recharts-responsive-container` makes it draw axis labels and dots; returning the size for every element makes each tick label 1000px wide, and Recharts then silently drops most labels — `AgentDashboardView.test.tsx` "the trend shows the runs of every version" — copy that spy.
+
 - 2026-12-04 — `DiffTab` renders the flat `DiffViewer` until the smart-diff query resolves, then swaps to `SmartDiffGroups`, remounting every `FileCard`/`FindingCard` — `DiffTab/DiffTab.tsx` — in RTL tests await the groups first (`findByRole('button', { name: /^Core/ })`) before asserting or clicking, or the test races the remount.
 
 - 2026-12-01 — jest-dom `toHaveValue(expect.stringContaining(…))` fails even when the textarea contains the text, because it compares with lodash `isEqual`, which ignores asymmetric matchers — a textarea body check in `ConventionsView.test.tsx` — use `toHaveDisplayValue(/regex/)` (and `.not.`), which also avoids casting to `HTMLTextAreaElement`.
@@ -65,6 +75,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-11-21 — `messages/en/prReview.json` has the same keys in several namespaces (`filesCount` in both `smartDiff` and `list`), so text-anchored inserts silently hit the wrong block — edit it as JSON: it round-trips byte-exact with `json.dumps(obj, indent=2, ensure_ascii=False) + "\n"`.
 
 ## Recurring Errors & Fixes
+
+- 2026-12-13 — An `srOnly` label (`position: absolute`) low in a scroll area with no positioned ancestor makes the whole document taller, so the mouse wheel pushes the app up and leaves a blank half screen (Evals tab, once Run history had rows) — `AgentEditor/styles.ts` `body` now has `position: "relative"` — give every `overflow: auto` container that can hold hidden labels the same; jsdom can't show it, check `document.documentElement.scrollHeight === innerHeight` in a browser.
 
 - 2026-12-03 — Spreading a `CSSProperties` helper into a component's props (`<Badge {...tint(c)}>`) skips TypeScript's excess-property check, so a wrong prop name passes typecheck and is dropped: `@devdigest/ui` `Badge` takes `bg`, not `background` — `IntentCard/styles.ts` `tint` — pass `color`/`bg` explicitly to DS components; spread only into `style`.
 

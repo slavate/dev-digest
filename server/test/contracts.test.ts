@@ -9,7 +9,6 @@ import {
   SmartDiff,
   Conformance,
   Onboarding,
-  EvalRun,
   MemoryItem,
   RunTrace,
   Settings,
@@ -126,7 +125,7 @@ describe('AI contracts parse fixtures', () => {
     expect(d.groups.map((g) => g.role)).toEqual(['core', 'tests', 'docs']);
   });
 
-  it('Conformance / Onboarding / EvalRun / MemoryItem', () => {
+  it('Conformance / Onboarding / MemoryItem', () => {
     expect(() =>
       Conformance.parse({
         spec_id: 's1',
@@ -138,18 +137,6 @@ describe('AI contracts parse fixtures', () => {
     expect(() =>
       Onboarding.parse({
         sections: [{ kind: 'architecture', title: 'T', body: 'b', links: [] }],
-      }),
-    ).not.toThrow();
-    expect(() =>
-      EvalRun.parse({
-        recall: 0.82,
-        precision: 0.91,
-        citation_accuracy: 0.95,
-        traces_passed: 17,
-        traces_total: 20,
-        duration_ms: 12000,
-        cost_usd: 0.23,
-        per_trace: [{ name: 't01', pass: true, expected: 'x', actual: 'x' }],
       }),
     ).not.toThrow();
     expect(() =>

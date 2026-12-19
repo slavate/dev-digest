@@ -27,7 +27,8 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
-  AGENTS["/agents<br/>list + empty state"] --> AGENT["/agents/:id<br/>same list + editor<br/>(config · skills; evals/stats/ci soon)"]
+  AGENTS["/agents<br/>list + empty state"] --> AGENT["/agents/:id<br/>same list + editor<br/>(config · skills · evals; stats/ci soon)"]
+  EVAL["/eval · /eval/:agentId<br/>eval dashboards · compare"]
   SKILLS["/skills<br/>skill cards · import"]
   CONV["/repos/:repoId/conventions<br/>extracted candidates → repo-conventions skill"]
   SETTINGS["/settings/:section<br/>API keys · models"]
@@ -38,10 +39,15 @@ flowchart TD
   SKILLS -->|"/skills · /skills/:id · /skills/:id/versions"| API
   CONV -->|"/repos/:id/conventions · /conventions/:id<br/>POST /repos/:id/conventions/extract · /skills"| API
   SETTINGS -->|"/settings · /providers"| API
+  AGENT -->|"/agents/:id/eval-(cases|runs|summary|compare)"| API
+  EVAL -->|"/eval/overview · /eval/run-all · /agents/:id/eval-(summary|runs|compare)"| API
 ```
 
 The PR page's Files changed tab (smart grouping by role, findings on the diff):
 [docs/smart-diff.md](docs/smart-diff.md).
+
+The eval pipeline (Evals tab, `/eval` dashboards, case editor, Compare modal): see the Client
+section of [../server/docs/eval-pipeline.md](../server/docs/eval-pipeline.md).
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated

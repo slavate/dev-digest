@@ -73,6 +73,9 @@ flowchart TB
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /pulls/:id/intent(/refresh) · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id · /runs/:id/(events|trace)"]
   end
+  subgraph Eval["Eval pipeline"]
+    evalMod["eval<br/>/agents/:id/(eval-cases|eval-cases/validate|eval-runs|eval-summary|eval-compare) · /eval-cases/:id(/run)<br/>/eval-runs/:id(/cancel|/promote) · /findings/:id/eval-prefill · /reviews/:id/eval-case-links<br/>/eval/(overview|run-all-preview|run-all)"]
+  end
   subgraph Agents["Agents"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
     skills["skills<br/>/skills · /skills/:id · /skills/:id/versions"]
@@ -89,6 +92,7 @@ flowchart TB
 ```
 
 `smart-diff` (files grouped by role + finding lines): see [docs/smart-diff.md](docs/smart-diff.md).
+`eval` (cases, runs, scoring, promote, compare, `pnpm verify:l06`): see [docs/eval-pipeline.md](docs/eval-pipeline.md).
 
 ## Environment
 

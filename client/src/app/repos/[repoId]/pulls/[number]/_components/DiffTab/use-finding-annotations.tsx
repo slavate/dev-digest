@@ -10,6 +10,7 @@ import type { Severity } from "@devdigest/shared";
 import type { DiffAnnotations, FileAnnotations } from "@/components/diff-viewer";
 import { usePrReviews, useFindingAction } from "@/lib/hooks/reviews";
 import { FindingCard } from "../FindingCard/FindingCard";
+import { useEvalCaseLinks } from "../FindingCard/use-eval-case-links";
 import { findingsByFile, isCounted, latestFindings, topSeverity } from "./findings-on-diff";
 
 const MARKER_KEY = {
@@ -37,12 +38,16 @@ export function useFindingAnnotations({
   const t = useTranslations("prReview.smartDiff");
   const { data: reviews } = usePrReviews(prId);
   const { mutate, isPending } = useFindingAction();
+  // All findings of the shown reviews, also those with no line on the diff: the AC-18 count must match the panel.
+  const all = React.useMemo(() => latestFindings(reviews ?? []), [reviews]);
+  const reviewIds = React.useMemo(() => [...new Set(all.map((f) => f.review_id))], [all]);
+  const linksByReview = useEvalCaseLinks(reviewIds);
 
   return React.useMemo(() => {
     const annotations: DiffAnnotations = new Map();
     const flaggedPaths = new Map<string, Severity>();
     const findingCounts = new Map<string, number>();
-    const byFile = findingsByFile(latestFindings(reviews ?? []));
+    const byFile = findingsByFile(all);
     for (const [path, byLine] of byFile) {
       const file: FileAnnotations = { lines: new Map(), dotLabel: t("findingsDot"), outsideTitle: t("outsideDiff") };
       for (const [key, list] of byLine) {
@@ -59,6 +64,7 @@ export function useFindingAnnotations({
                   pending={isPending}
                   repoFullName={repoFullName}
                   headSha={headSha}
+                  evalCase={{ siblings: all, links: linksByReview.get(f.review_id) ?? [] }}
                   onAction={(action) => mutate({ findingId: f.id, action, ...(prId ? { prId } : {}) })}
                 />
               ))}
@@ -75,5 +81,5 @@ export function useFindingAnnotations({
       annotations.set(path, file);
     }
     return { annotations, flaggedPaths, findingCounts, noReview: reviews?.length === 0 };
-  }, [reviews, t, mutate, isPending, prId, repoFullName, headSha]);
+  }, [reviews, all, linksByReview, t, mutate, isPending, prId, repoFullName, headSha]);
 }

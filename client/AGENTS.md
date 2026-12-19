@@ -34,8 +34,8 @@ messages/en/<ns>.json       next-intl strings, one file per namespace
 - Tests are colocated next to the component (`*.test.tsx`).
 
 ## Gotchas
-- `src/vendor/shared` has drifted from the server copy (e.g. `LLMProvider.id` lacks
-  `'openrouter'`). Contract change → edit both copies; the server copy is canonical.
+- `src/vendor/shared` must stay identical to the server copy (a server unit test checks it).
+  Contract change → edit both copies; the server copy is canonical.
 - Path aliases are declared twice — `tsconfig.json` AND `vitest.config.ts`. Keep them in sync.
 - `vendor/ui` contains components for later milestones (e.g. `ExportWizardSteps`) that
   are used only by `components/showcase`.

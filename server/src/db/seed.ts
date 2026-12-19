@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { createDb, type Db } from './client.js';
 import * as t from './schema.js';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, sql } from 'drizzle-orm';
 import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
@@ -9,6 +9,7 @@ import {
   TEST_QUALITY_REVIEWER_PROMPT,
 } from './seed-prompts.js';
 import { SEED_SKILLS } from './seed-skills.js';
+import { SECURITY_EVAL_CASES } from './seed-eval-cases.js';
 
 const TEST_QUALITY_AGENT_NAME = 'Test Quality Reviewer';
 
@@ -238,6 +239,44 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       const [row] = await db.insert(t.agents).values(a).returning();
       newAgentIds.set(a.name, row!.id);
     }
+  }
+
+  // ---- Security Reviewer eval cases (AC-82): only while the agent has no cases at all ----
+  const [security] = await db
+    .select({ id: t.agents.id })
+    .from(t.agents)
+    .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, 'Security Reviewer')));
+  if (security) {
+    await db.transaction(async (tx) => {
+      const [any] = await tx
+        .select({ id: t.evalCases.id })
+        .from(t.evalCases)
+        .where(eq(t.evalCases.agentId, security.id))
+        .limit(1);
+      if (any) return;
+      await tx.insert(t.evalCases).values(
+        SECURITY_EVAL_CASES.map((c) => ({
+          workspaceId,
+          agentId: security.id,
+          name: c.name,
+          state: 'confirmed' as const,
+          diff: c.diff.join('\n') + '\n',
+          prMeta: { number: null, title: c.prTitle, author: 'dev', description: null },
+          context: null,
+          expectations: c.expectations,
+          notes: c.notes,
+        })),
+      );
+      // Same as 8 normal saves: each added confirmed case raises the version by 1 (AC-2), from the default 1.
+      const bump = SECURITY_EVAL_CASES.length;
+      await tx
+        .insert(t.evalAgentState)
+        .values({ agentId: security.id, datasetVersion: 1 + bump })
+        .onConflictDoUpdate({
+          target: t.evalAgentState.agentId,
+          set: { datasetVersion: sql`${t.evalAgentState.datasetVersion} + ${bump}` },
+        });
+    });
   }
 
   // ---- skills (idempotent by name) ----

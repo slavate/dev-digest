@@ -42,8 +42,8 @@ Per-package build/test commands → module CLAUDE.md.
 - **Code is shared via tsconfig path aliases**, not published packages. server imports
   `../reviewer-core/src` as TypeScript source.
 - **`@devdigest/shared` (Zod contracts) exists twice:** `server/src/vendor/shared` (canonical;
-  reviewer-core also resolves to it) and `client/src/vendor/shared`. The copies already
-  drift. Changing a contract → update both.
+  reviewer-core also resolves to it) and `client/src/vendor/shared`. The copies must stay
+  identical (`server/test/eval/vendor-shared-sync.test.ts` fails otherwise). Changing a contract → update both.
 - Comments mention `agent-runner` / CI runner and task ids (T1.3, T3, L04…) — those come
   back in later milestones; they are not missing files.
 - The DB schema already contains tables for every milestone; empty tables are expected.

@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PrFile, SmartDiffResponse } from "@devdigest/shared";
 import messages from "@/../messages/en/prReview.json";
 import shellMessages from "@/../messages/en/shell.json";
+import evalMessages from "@/../messages/en/eval.json";
 import briefMessages from "@/../messages/en/brief.json";
 
 const mocks = vi.hoisted(() => ({ smartDiff: undefined as unknown, resolveSmartDiff: undefined as undefined | (() => void) }));
@@ -56,7 +57,7 @@ function renderTab(props: Partial<React.ComponentProps<typeof DiffTab>> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <NextIntlClientProvider locale="en" messages={{ prReview: messages, shell: shellMessages, brief: briefMessages }}>
+      <NextIntlClientProvider locale="en" messages={{ prReview: messages, shell: shellMessages, eval: evalMessages, brief: briefMessages }}>
         <DiffTab prId="pr1" filesCount={FILES.length} files={FILES} repoFullName="acme/api" headSha="abc123" {...props} />
       </NextIntlClientProvider>
     </QueryClientProvider>,

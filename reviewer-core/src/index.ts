@@ -33,6 +33,9 @@ export {
   type ParseResult,
 } from './llm/structured.js';
 
+// Unified-diff parser (hunks + new-side line numbers for the grounding gate).
+export { parseUnifiedDiff } from './diff.js';
+
 // Map-reduce helpers (reduce partials, slice a file's diff).
 export { reduceReviews, sliceDiff } from './review/reduce.js';
 

@@ -1,0 +1,156 @@
+import type { CSSProperties } from "react";
+
+const mono: CSSProperties = {
+  fontFamily: "var(--font-mono)",
+  fontSize: 13,
+  lineHeight: "20px",
+  tabSize: 2,
+};
+
+const tint = (color: string, pct = 12) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
+
+export const s: Record<string, CSSProperties> = {
+  body: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1.05fr) minmax(0, 1fr)",
+    height: "min(600px, 70vh)",
+  },
+  left: { display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, paddingTop: 20 },
+  leftPad: { padding: "0 24px" },
+  right: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 14,
+    minWidth: 0,
+    minHeight: 0,
+    overflow: "auto",
+    padding: "20px 24px",
+    borderLeft: "1px solid var(--border)",
+  },
+  inputLabel: { fontSize: 13, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 2 },
+  tabBody: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "auto" },
+  tabPad: { padding: "16px 24px", display: "flex", flexDirection: "column", gap: 14 },
+
+  // diff editor: a transparent textarea over a layer of marked lines
+  diffWrap: { position: "relative", flex: 1, minHeight: 160, overflow: "hidden", background: "var(--code-bg)" },
+  diffLayer: { position: "absolute", top: 0, left: 0, minWidth: "100%", margin: 0, padding: "12px 0", pointerEvents: "none", ...mono },
+  diffLine: { display: "block", width: "max-content", minWidth: "100%", padding: "0 12px", whiteSpace: "pre" },
+  diffArea: {
+    position: "absolute",
+    inset: 0,
+    width: "100%",
+    height: "100%",
+    resize: "none",
+    border: "none",
+    outline: "none",
+    background: "transparent",
+    padding: "12px",
+    whiteSpace: "pre",
+    overflow: "auto",
+    color: "var(--text-primary)",
+    ...mono,
+  },
+  diffAreaMarked: { color: "transparent", caretColor: "var(--text-primary)" },
+  lineAdd: { background: "var(--code-add)", color: "var(--code-add-text)" },
+  lineDel: { background: "var(--code-del)", color: "var(--code-del-text)" },
+  lineHunk: { color: "var(--accent-text)" },
+  linePlain: { color: "var(--text-primary)" },
+
+  filesRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    padding: "8px 12px",
+    border: "1px solid var(--border)",
+    borderRadius: 7,
+    background: "var(--bg-surface)",
+    minWidth: 0,
+  },
+  path: { ...mono, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  adds: { ...mono, color: "var(--ok)", flexShrink: 0 },
+  dels: { ...mono, color: "var(--crit)", flexShrink: 0 },
+  muted: { fontSize: 12.5, color: "var(--text-muted)", lineHeight: 1.45 },
+  metaGrid: { display: "grid", gridTemplateColumns: "1fr 2fr", gap: 14 },
+  readOnlyValue: {
+    padding: "10px 12px",
+    borderRadius: 7,
+    border: "1px solid var(--border)",
+    background: "var(--bg-surface)",
+    fontSize: 14,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  contextPart: {
+    ...mono,
+    margin: 0,
+    maxHeight: 140,
+    overflow: "auto",
+    padding: "10px 12px",
+    borderRadius: 7,
+    border: "1px solid var(--border)",
+    background: "var(--code-bg)",
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+  },
+  textarea: {
+    width: "100%",
+    resize: "vertical",
+    padding: "10px 12px",
+    borderRadius: 7,
+    border: "1px solid var(--border-strong)",
+    background: "var(--bg-elevated)",
+    color: "var(--text-primary)",
+    fontSize: 14,
+    lineHeight: 1.55,
+    outline: "none",
+  },
+  sectionTitle: { fontSize: 13, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 },
+
+  // expectation panel
+  expHead: { display: "flex", alignItems: "center", gap: 12 },
+  expTitle: { fontSize: 15, fontWeight: 600 },
+  expArea: {
+    ...mono,
+    flex: 1,
+    minHeight: 220,
+    width: "100%",
+    resize: "none",
+    padding: "14px 16px",
+    borderRadius: 10,
+    border: "1px solid var(--border-strong)",
+    background: "var(--code-bg)",
+    color: "var(--text-primary)",
+    outline: "none",
+    whiteSpace: "pre",
+    overflow: "auto",
+  },
+  expAreaInvalid: { borderColor: "var(--crit)" },
+
+  reasons: { margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 2 },
+  bannerLine: { color: "var(--text-secondary)" },
+
+  footer: { display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" },
+  footerLeft: { display: "flex", alignItems: "center", gap: 10, marginRight: "auto" },
+  footerRight: { display: "flex", alignItems: "center", gap: 10 },
+  runOnSaveLabel: { fontSize: 14, color: "var(--text-secondary)" },
+  footnote: { flexBasis: "100%", textAlign: "right", fontSize: 12.5, color: "var(--text-muted)" },
+  center: { display: "grid", placeItems: "center", minHeight: 260, padding: 24 },
+};
+
+export const tone = { ok: "var(--ok)", crit: "var(--crit)", warn: "var(--warn)", info: "var(--info)" } as const;
+
+/** A bordered, tinted message box (banner, warning, validation reasons). */
+export const box = (color: string): CSSProperties => ({
+  display: "flex",
+  alignItems: "flex-start",
+  gap: 10,
+  padding: "12px 14px",
+  borderRadius: 8,
+  border: `1px solid ${tint(color, 45)}`,
+  background: tint(color, 10),
+  fontSize: 13.5,
+  lineHeight: 1.45,
+  minWidth: 0,
+  overflowWrap: "anywhere",
+});
