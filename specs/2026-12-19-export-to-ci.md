@@ -8,19 +8,20 @@ A DevDigest user has tuned a review agent in the studio, but the agent runs only
 their own machine. Teammates do not see the findings on GitHub, nothing can block a merge, and the studio has no place to
 see what an agent did outside of it.
 
-Modules: `client/` (wizard, CI tab, CI Runs page), `server/` (the existing `ci` module, GitHub adapter, schema),
-`agent-runner/`, both `vendor/shared` copies, `scripts/dev.sh`.
+Modules: `client/` (wizard, CI tab, CI Runs page), `server/` (the existing `ci` module, the commit
+helper of the GitHub adapter, schema), both `vendor/shared` copies, `scripts/dev.sh`. `agent-runner/` is used as it is.
 
 ## Goals / Non-goals
 **Goal.** The smallest version that covers the request and the mockups, built on the `ci` module that is already merged. What
 users need beyond it is decided after they have used it.
 
 **Left for a later iteration**
-- Working configs for CircleCI, Jenkins and Generic CLI (cards are visible but disabled).
+- CircleCI, Jenkins and Generic CLI. Their cards are not shown until a generator for them exists.
 - Updating several repositories at once, and detecting that an installation is outdated. Update CI config re-opens the wizard.
 - Tracking whether the export pull request is open, merged or closed.
 - Filters on the CI Runs page, and runs that are still in progress.
 - Checking the edited workflow for valid YAML. The export is a pull request, so it is reviewed, and GitHub reports a broken file.
+- Telling a review that failed the check from one that had findings but could not be posted to GitHub: both are shown as `request_changes`, and the link leads to the log.
 - Removing an agent from CI. Deleting an agent in the studio hides its CI runs there, but its workflow keeps running on GitHub until the file is deleted.
 - Deleting skill files that an agent no longer uses. They stay in the repository unread, because the manifest lists the skills.
 - OpenAI and Anthropic agents in CI, memory content, the text of findings, cost charts, writing the LLM key into the repository.
@@ -39,7 +40,7 @@ users need beyond it is decided after they have used it.
 
 **Wizard**
 - AC-1 [client] WHEN the user clicks **Add to CI** or **Add repository**, the client shall open the Export to CI dialog with the steps Target → Preview → Configure → Install, as in the mockups. (US-1)
-- AC-2 [client] The Target step shall show four cards, with GitHub Actions selected and the other three disabled as "coming soon", and a select of the imported repositories, preselected to the active one. (US-1)
+- AC-2 [client] The Target step shall show GitHub Actions as the only target, selected, and a select of the imported repositories, preselected to the active one. (US-1)
 - AC-3 IF the agent's provider is not `openrouter`, THEN the export buttons shall be disabled with an explanation, and the API shall reject the export. (US-1)
 - AC-4 [server] WHEN the client asks for a preview, the API shall return the files of the export and write nothing. (US-1)
 - AC-5 The files shall be `.devdigest/agents/<agent>.yaml`, `.devdigest/skills/<agent>/<skill>.md` for each enabled skill, an empty `.devdigest/memory.jsonl`, `.devdigest/runner/` and `.github/workflows/devdigest-review-<agent>.yml`. (US-1, US-3)
@@ -57,13 +58,13 @@ users need beyond it is decided after they have used it.
 - AC-15 Each agent shall have its own workflow, whose job name contains the agent's slug, so that each has its own check. A new push shall cancel only the running review of the same agent on the same pull request. (US-3, US-6)
 - AC-16 The job shall be skipped for pull requests from forks and from Dependabot, and shall take `.devdigest/` from the base commit, never from the pull request. (US-1)
 - AC-17 IF the base commit does not have this agent's manifest yet, THEN the job shall end successfully with a notice and no review. This includes the export pull request itself. (US-2, US-3)
-- AC-18 [agent-runner] WHERE `DEVDIGEST_AGENT` is set, the runner shall load only that agent's manifest, and fail without posting if it is missing. Without it the runner shall work as before. (US-3)
-- AC-19 [agent-runner] The result file shall carry an optional `verdict`: `request_changes` when a finding reaches the agent's `ci_fail_on`, `approve` when there are no findings, `comment` otherwise. (US-4)
+- AC-18 Each job shall leave only its own agent's manifest in its working copy before it starts the runner, because the runner accepts exactly one. The runner's code shall not change. (US-3)
+- AC-19 [server] The verdict of a run shall be derived from its result file and the outcome of its job: `request_changes` when there are findings and the job failed, `comment` when there are findings and the job passed, `approve` when there are none and the job passed. (US-4)
 
 **CI runs**
 - AC-20 [server] The API shall read the 50 newest runs of each installation's own workflow file. A finished run shall be stored once, as one `agent_runs` row with `source='ci'` (agent, status, findings count, cost, duration, time) and one linked `ci_runs` row (PR number, verdict, GitHub link). A stored run shall not be downloaded again unless it was re-run, and then its rows shall be updated. (US-4)
-- AC-21 [server] CI runs shall have no link to a local pull request, so that the PR list and the PR page do not change. (US-4)
-- AC-22 [server] The status shall be `succeeded` or `no_findings` when the review finished, also when its findings failed the check, and `failed` when the job broke. Skipped and cancelled runs, and successful runs without a result, shall not be stored. (US-4)
+- AC-21 [server] Results shall enter the studio only by the server reading them from the GitHub API with the user's token. The API shall have no endpoint that accepts a result from a caller. The server shall accept only runs of the installation's own workflow file that were started by a `pull_request` event from a branch of the same repository, never from a fork, and shall prefer GitHub's PR number over the one in the result. CI runs shall have no link to a local pull request, so that the PR list and the PR page do not change. (US-4)
+- AC-22 [server] The status shall be `succeeded` or `no_findings` when the review finished, also when its findings failed the check, and `failed` when the job failed without a result or with a result without findings. Skipped and cancelled runs, and successful runs without a result, shall not be stored. (US-4)
 - AC-23 IF GitHub cannot be read for one repository, THEN the others shall still be read, nothing shall be stored for the failed read, and the page shall name the repository and the reason. (US-4)
 - AC-24 [client] The sidebar shall have **CI Runs** in a group GLOBAL. The page shall list the 200 newest runs with time, PR, repository, agent, verdict, findings, cost, duration, status and a link to the Actions run. Unknown values shall be shown as "—". (US-4)
 - AC-25 [client] The page shall read GitHub when it opens, every 60 seconds while it is visible, and on **Refresh**, and shall have loading, error and empty states. (US-4)
@@ -91,11 +92,11 @@ users need beyond it is decided after they have used it.
 
 ## Inputs and provenance
 - Request: the Export to CI user stories for Agent B (2026-12-19). Designs: `specs/designs/SPEC-05/*.png`; there is none for the CI Runs page.
-- User's decisions: several agents per repository, each with its own workflow file (2026-12-19); the other recommendations of the first draft accepted (2026-12-19); **keep the implementation very simple and iterate later** (2026-12-20). The last one replaces the first draft (commit 87ea654, 75 criteria) where they differ.
+- User's decisions: several agents per repository, each with its own workflow file (2026-12-19); the other recommendations of the first draft accepted (2026-12-19); **keep the implementation very simple and iterate later** (2026-12-20). The requirements list of 2026-12-20 confirmed the scope and added three rules: other CI targets are shown only when their generators exist (AC-2), the worktree stays within `ci/`, its routes, CI Runs and the CI tab (AC-18, AC-19 need no runner change), and results arrive only through a verified channel (AC-21). The wish for simplicity replaces the first draft (commit 87ea654, 75 criteria) where they differ.
 - Not in the mockups: the CI Runs page (AC-24, AC-25), the repository select (AC-2), the notes in AC-6 and AC-9, the success screen (AC-13), the version, "Waiting for first run" (AC-26) and the run list (AC-27).
-- Differs from the request or mockups: one workflow file per agent instead of `devdigest-review.yml`; the runner command and Node 22; the number of files includes the runner.
-- Code: `server/src/modules/ci/*` (already does AC-14, the fork and base-commit parts of AC-16, the missing-build error of AC-30), `server/src/adapters/github/octokit.ts` `commitFiles`, `agent-runner/src/{manifest,run,skills,artifact}.ts`, `server/src/db/schema/{ci,runs}.ts`, `AgentEditor.tsx` (the Config tab stays mounted, the reason for the last part of AC-28), `client/src/vendor/ui/ExportWizardSteps.tsx`, `client/messages/en/ci.json`.
-- GitHub documentation: token permissions, forks and Dependabot secrets, skipped jobs, concurrency, artifacts.
+- Differs from the request or mockups: one target card instead of four; one workflow file per agent instead of `devdigest-review.yml`; the runner command and Node 22; the number of files includes the runner.
+- Code: `server/src/modules/ci/*` (already does AC-14, the fork and base-commit parts of AC-16, the missing-build error of AC-30), `server/src/adapters/github/octokit.ts` `commitFiles`, `agent-runner/src/{manifest,run,skills,artifact}.ts` (read, not changed), `server/src/db/schema/{ci,runs}.ts`, `AgentEditor.tsx` (the Config tab stays mounted, the reason for the last part of AC-28), `client/src/vendor/ui/ExportWizardSteps.tsx`, `client/messages/en/ci.json`.
+- GitHub documentation: workflow run fields (`event`, `head_repository`), token permissions, forks and Dependabot secrets, skipped jobs, concurrency, artifacts.
 - Trace: request "four steps" → AC-1 to AC-9, AC-12, AC-13; "atomic commit, PR" → AC-10, AC-11; "self-contained workflow" → AC-14; "CI Runs page" → AC-20 to AC-25; "CI tab" → AC-26 to AC-29; several agents → AC-5, AC-15, AC-17, AC-18, EC-1, EC-4; GitHub documentation → AC-16, AC-30, EC-2, EC-3; simplicity → NFR-1.
 
 ## Untrusted inputs
@@ -104,7 +105,7 @@ users need beyond it is decided after they have used it.
 - **Edited workflow text**: becomes only the content of the workflow file; the server generates all paths and other files.
 - **Agent and skill names and texts**: cannot add manifest keys; only slugs (`a-z`, `0-9`, `-`) go into paths and the workflow.
 - **Triggers and post mode**: only the values of AC-7.
-- **Result files and GitHub responses**: validated with the shared contract, shown as text, never used as a path or command.
+- **Result files and GitHub responses**: a pull request from a fork runs its own copy of the workflow and could upload a forged result, so such runs are never read (AC-21). A person with push access can still forge the numbers of their own run. Everything is validated with the shared contract, shown as text, never used as a path or command.
 - **Secrets**: never in generated files, logs or API responses.
 
 ## Open questions
