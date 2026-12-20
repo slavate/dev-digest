@@ -53,6 +53,8 @@ the PR page, Multi-Agent Review page with Configure run, Columns, Tabs and "Wher
 - Code-quality debts in `modules/runs` that do not change behavior (Q58): direct Drizzle queries in services
   (depcruise count, server INSIGHTS 2026-12-19), the duplicated `loadDiff`, N+1 agent lookups (B10).
 - New MCP tools.
+- A limit on how many agents of a multi-run work at once (user decision, 2026-12-20): an agent makes one LLM call at a time,
+  provider 429 answers are already retried, and one agent's failure does not stop the others (AC-10).
 
 ## User stories
 
@@ -74,8 +76,7 @@ the PR page, Multi-Agent Review page with Configure run, Columns, Tabs and "Wher
 - AC-5 [server] WHEN `agentIds` contains the same id more than once, the API shall run that agent once. (US-1)
 - AC-6 [server] IF `agentIds` is missing or empty, THEN the API shall respond 422 and start nothing. (US-1, US-2)
 - AC-7 [server] The API shall run a disabled agent when its id is in `agentIds`. (US-2)
-- AC-8 [server] The API shall run the review LLM work of a multi-run's agents in parallel, with at most `MULTI_AGENT_MAX_CONCURRENCY` agents running at once (a named server constant). (US-3)
-- AC-9 [server] WHILE an agent of a multi-run waits for a concurrency slot, the API shall report its run as `running`. (US-3, US-4)
+- AC-8 [server] The API shall run the review LLM work of a multi-run's agents in parallel: every selected agent starts at once, with no concurrency limit. (US-3)
 - AC-10 [server] IF one agent's run fails, THEN the API shall finish the other agents' runs and mark only that run `failed` with its error text. (US-3, US-4)
 - AC-11 [server] IF the PR's diff has no changed file with a patch, THEN `POST /pulls/:id/multi-agent-run` shall respond with an error whose message starts with `Empty diff`, and shall create no multi-run and no run. (US-3)
 - AC-12 [server] The API shall keep `POST /pulls/:id/review` (`{agentId}` and `{all:true}`) working as before, without creating a multi-run. (US-1)
@@ -101,7 +102,7 @@ the PR page, Multi-Agent Review page with Configure run, Columns, Tabs and "Wher
 ### Server: finding groups
 
 - AC-25 [server] The API shall put two findings of different agents of the same multi-run into one group WHEN they name the same file path (exact string), their line ranges share at least one line (inclusive), and their titles are similar by the rule of AC-26; grouping shall be transitive. (US-6)
-- AC-26 [server] Two titles shall count as similar WHEN the Jaccard similarity of their lower-cased word sets is at least `FINDING_TITLE_SIMILARITY` (a named constant). The match rule shall be one pure function shared with the eval scorer's location rule (`matchesRange`, SPEC-03 AC-7), with no I/O. (US-6)
+- AC-26 [server] Two titles shall count as similar WHEN the Jaccard similarity of their lower-cased word sets is at least `FINDING_TITLE_SIMILARITY` (a named constant). Words are split at every character that is not a letter or a digit (`Retry-After` gives `retry` and `after`). The match rule shall be one pure function shared with the eval scorer's location rule (`matchesRange`, SPEC-03 AC-7), with no I/O. (US-6)
 - AC-27 [server] The API shall return only groups that contain findings of at least two agents. A finding that no other agent matched shall not form a group. (US-6)
 - AC-28 [server] Each group shall carry: file, the smallest start line and the largest end line of its findings, a title, a `conflict` flag, and one take per agent of the multi-run whose run is `done`, in the multi-run's agent order. (US-6)
 - AC-29 [server] A take of an agent with findings in the group shall carry the highest severity among its findings in the group, that finding's id, a note (that finding's rationale cut to `CONFLICT_NOTE_MAX_LEN` characters, the existing constant in `modules/runs/constants.ts`), and the number of its other findings in the group. A take of a `done` agent without findings in the group shall have the verdict "did not flag" and no note. (US-6)
@@ -194,7 +195,6 @@ the PR page, Multi-Agent Review page with Configure run, Columns, Tabs and "Wher
 
 ## Non-functional requirements
 
-- NFR-1 The server shall hold the concurrency limit in one named constant `MULTI_AGENT_MAX_CONCURRENCY`. Its value is set from RR1 (see Open questions).
 - NFR-2 A multi-run shall make at most one PR-intent LLM call, however many agents it runs, and shall load the PR diff once before fan-out (B6). If the planner finds this cannot hold without changing `reviews/intent.ts` beyond scope, the extra cost shall be stated in the plan and accepted by the user.
 - NFR-3 `server/src/vendor/shared` and `client/src/vendor/shared` shall stay identical after the contract change (`server/test/eval/vendor-shared-sync.test.ts` passes); the client imports the contracts as types only.
 - NFR-4 The feature shall add no new runtime dependency to any package.
@@ -223,13 +223,13 @@ the PR page, Multi-Agent Review page with Configure run, Columns, Tabs and "Wher
   `client/messages/en/{runs,shell,prReview}.json`; `mcp/src/run-agent.ts`; `e2e/specs/04-pr-findings.flow.json`.
 - INSIGHTS: server 2026-11-20 (NULL cost ≠ 0), 2026-12-01 (confidence uncalibrated), 2026-12-04 (`Empty diff` prefix contract; 404 tests assert `error.code`; cancel bug), 2026-12-19 (runs/ci from upstream, depcruise); client 2026-11-26 (type-only shared imports), 2026-12-04 (`wasRunning` refresh), 2026-12-13 (design vs spec visibility).
 - Existing specs: `specs/2026-12-12-eval-pipeline.md` (SPEC-03: AC-7 match rule, AC-17…AC-20 eval case button, lines 53-55 out-of-scope items).
-- Research: RR1 and RR2 not run; recorded as open (see Open questions).
-- Answers (user accepted every recommendation of the Phase 1 v2 report): Q1 → A (2026-12-19); Q2 → A; Q3 → A; Q4 → A; Q5 → A; Q6 → A; Q7 → A; Q8 → A; Q9 → A; Q10 → A; Q11 → A; Q12 → A, then replaced by the design's formula (max duration, `MetaRow`); Q13 → A; Q14 → A; Q15 → A; Q16 → A; Q17 → A, with the design's per-agent icons taken from a fixed list by position; Q18 → yes; Q19 → A; Q20 → A; Q21 → A; Q22 → A; Q23 → A; Q24 → A; Q25 → A; Q26 → yes; Q27 → A; Q28 → A; Q29 → A; Q31 → A; Q32 → B; Q33 → A; Q34 → B then A; Q35 → A; Q37 → bounded constant (coordinator: number from RR1); Q40 → A; Q41 → A; Q42 → A; Q43 → B; Q44 → A; Q45 → A; Q46 → A; Q47 → A; Q49 → A; Q51 → `Supersedes: none`; Q55 → A; Q56 → A; Q57 → A with dedupe; Q58 → A; P2, P3, P7 accepted; P1, P4, P5, P6 skipped.
+- Research: RR1 dropped with the concurrency limit (user decision, 2026-12-20); RR2 not run, recorded as open (see Open questions).
+- Answers (user accepted every recommendation of the Phase 1 v2 report): Q1 → A (2026-12-19); Q2 → A; Q3 → A; Q4 → A; Q5 → A; Q6 → A; Q7 → A; Q8 → A; Q9 → A; Q10 → A; Q11 → A; Q12 → A, then replaced by the design's formula (max duration, `MetaRow`); Q13 → A; Q14 → A; Q15 → A; Q16 → A; Q17 → A, with the design's per-agent icons taken from a fixed list by position; Q18 → yes; Q19 → A; Q20 → A; Q21 → A; Q22 → A; Q23 → A; Q24 → A; Q25 → A; Q26 → yes; Q27 → A; Q28 → A; Q29 → A; Q31 → A; Q32 → B; Q33 → A; Q34 → B then A; Q35 → A; Q37 → bounded constant, then replaced by no limit (user, 2026-12-20; removed AC-9, NFR-1 and OQ-1, ids not reused); Q40 → A; Q41 → A; Q42 → A; Q43 → B; Q44 → A; Q45 → A; Q46 → A; Q47 → A; Q49 → A; Q51 → `Supersedes: none`; Q55 → A; Q56 → A; Q57 → A with dedupe; Q58 → A; P2, P3, P7 accepted; P1, P4, P5, P6 skipped.
 - Coordinator reconciliation (design wins over earlier defaults): picker lists only enabled agents; Select all ↔ Clear and Select all ↔ Clear all; run button labels by count; stale PRs excluded; "No agents selected" empty state; header, breadcrumbs, segmented switch; up to 5 columns at ≥ 220px; tab score thresholds.
 
 **Trace**
 - Request (picker, Configure run, estimate) + `run_review_dropdown.jsx`, `RunConfig` + Q4, Q5, Q6, Q8, Q9, Q10, Q29 → AC-22…AC-24, AC-33…AC-39, AC-42…AC-49, AC-72, EC-16.
-- Request (parallel, multi-run grouping) + Q37, Q49, Q31, Q35, Q57, Q33, Q56, bugs B1, B5, B7 → AC-1…AC-12, EC-1, EC-9, EC-10, EC-11, NFR-1, NFR-9.
+- Request (parallel, multi-run grouping) + Q37, Q49, Q31, Q35, Q57, Q33, Q56, bugs B1, B5, B7 → AC-1…AC-12, EC-1, EC-9, EC-10, EC-11, NFR-9.
 - `runs/service.ts` columns/totals + `MetaRow` + Q12, Q13, Q21, Q23, Q34, Q41, bugs B2, B3, B4, B9 → AC-13…AC-21, EC-2…EC-4.
 - Request (cross-agent grouping) + `eval/scoring.ts` `matchesRange` + `runs/conflicts.ts` + `ConflictsSection` + Q27, Q42…Q47 → AC-25…AC-32, AC-66…AC-69, EC-7, EC-8, EC-12, EC-13, NFR-8.
 - `ScreenMultiAgent`, `MetaRow`, `ColumnsView`, `TabsView` + Q11, Q16…Q20, Q22, Q24…Q26, P2, P7 → AC-50…AC-65, EC-5, EC-14, EC-15.
@@ -250,7 +250,6 @@ the PR page, Multi-Agent Review page with Configure run, Columns, Tabs and "Wher
 
 ## Open questions
 
-- OQ-1 (RR1) The value of `MULTI_AGENT_MAX_CONCURRENCY` depends on OpenRouter's concurrent-request limits per key and its 429 / `Retry-After` behavior. Default for the planner: 4 (the number of agents in the design), confirmed or changed after RR1.
 - OQ-2 (RR2) Whether concurrent cache misses in `reviews/intent.ts` `deriveForRun` cause several paid intent calls for one PR. Default: the planner verifies by test; if yes, the intent is derived once before fan-out and passed to every run (NFR-2).
 - OQ-3 The value of `FINDING_TITLE_SIMILARITY` (AC-26). Default: 0.5.
 - OQ-4 Copy texts that the design does not give. Defaults: estimate marker "{n} without history"; Learn tooltip "Coming with Memory"; empty column "No findings"; empty disagree block "No overlapping findings"; link "Open comparison"; deleted agent "Deleted agent"; result not found "Multi-agent run not found"; "same place" mark "same place".
