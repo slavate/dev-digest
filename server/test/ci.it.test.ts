@@ -1,9 +1,11 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { MockEmbedder, MockGitClient, MockGitHubClient } from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { seed } from '../src/db/seed.js';
 import { MockCiActionsClient } from '../src/modules/ci/actions-client.js';
+import { CiRepository } from '../src/modules/ci/repository.js';
 import { loadConfig } from '../src/platform/config.js';
 import { dockerAvailable, startPg, type PgFixture } from './helpers/pg.js';
 
@@ -104,6 +106,29 @@ d('ci module (Testcontainers pg)', () => {
     const mine = runs.filter((r: { github_url: string }) => r.github_url.endsWith('/1001'));
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ status: 'succeeded', findings_count: 3, pr_number: 482, source: 'github_actions' });
+    await app.close();
+  });
+
+  it('reads that save the same run at once store it once, without an error', async () => {
+    const { app, agent, exportCi } = await setup();
+    await exportCi({ repo: 'acme/race', action: 'files' });
+    const repo = new CiRepository(pg.handle.db);
+    const installation = (await repo.findInstallation(agent.id, 'acme/race'))!;
+    const run = {
+      prNumber: 1,
+      ranAt: new Date('2026-12-20T10:00:00Z'),
+      status: 'succeeded',
+      verdict: 'comment',
+      findingsCount: 1,
+      costUsd: 0.01,
+      durationMs: 1000,
+      githubUrl: 'https://github.com/acme/race/actions/runs/1',
+      source: 'github_actions',
+    };
+    await Promise.all(Array.from({ length: 5 }, () => repo.saveRun(workspaceId, agent.id, installation.id, run)));
+    // One CI run and one agent run: the later saves update the first one.
+    expect(await pg.handle.db.select().from(t.ciRuns).where(eq(t.ciRuns.githubUrl, run.githubUrl))).toHaveLength(1);
+    expect(await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.agentId, agent.id))).toHaveLength(1);
     await app.close();
   });
 });

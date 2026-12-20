@@ -95,6 +95,8 @@ export class CiRepository {
   /** Insert or update (by `github_url`) one `agent_runs` row plus its `ci_runs` row. */
   async saveRun(workspaceId: string, agentId: string, installationId: string, r: RunToSave): Promise<void> {
     await this.db.transaction(async (tx) => {
+      // Two reads can save the same run at once: the second waits here, then sees the first one's row.
+      await tx.select({ id: t.ciInstallations.id }).from(t.ciInstallations).where(eq(t.ciInstallations.id, installationId)).for('update');
       const [existing] = r.githubUrl
         ? await tx.select().from(t.ciRuns).where(eq(t.ciRuns.githubUrl, r.githubUrl))
         : [];
