@@ -9,6 +9,7 @@ import { TiktokenTokenizer } from '../src/adapters/tokenizer/index.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
 import type { Review } from '@devdigest/shared';
+import { GatedLLMProvider } from './helpers/gated-llm.js';
 
 const hasDocker = await dockerAvailable();
 const d = hasDocker ? describe : describe.skip;
@@ -571,6 +572,73 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(body.runs.length).toBeGreaterThanOrEqual(2);
     await app.close();
   });
+  it('AC-8: run-all runs every enabled agent in parallel (gated fake: all are in the LLM before any is released)', async () => {
+    // Seeded agents use openrouter, which also serves the intent call; only the `Review` call waits.
+    const gate = new GatedLLMProvider('openai', {
+      structuredBySchema: { PrIntentExtraction: INTENT, Review: REVIEW_FIXTURE },
+    });
+    const app = await buildApp({
+      config: config(),
+      db: pg.handle.db,
+      overrides: {
+        embedder: new MockEmbedder(),
+        git: new MockGitClient({ diff: DIFF }),
+        llm: {
+          openrouter: gate,
+          openai: new MockLLMProvider('openai', { structured: REVIEW_FIXTURE }),
+          anthropic: new MockLLMProvider('anthropic', { structured: REVIEW_FIXTURE }),
+        },
+      },
+    });
+    try {
+      const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const enabled = await pg.handle.db.select().from(t.agents).where(eq(t.agents.enabled, true));
+      const gated = enabled.filter((a) => a.provider === 'openrouter').length;
+      expect(gated).toBeGreaterThanOrEqual(2);
+
+      const started = (
+        await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { all: true } })
+      ).json();
+      expect(started.runs).toHaveLength(enabled.length);
+      // A sequential executor would never reach the second call and this rejects after 5 s.
+      await gate.allStarted(gated);
+      gate.release();
+      const runs = await waitForPrRuns(pg.handle.db, pr.id, { expected: enabled.length });
+      expect(runs.map((r) => r.status)).toEqual(runs.map(() => 'done'));
+    } finally {
+      gate.release();
+      await app.close();
+    }
+  });
+
+  it('AC-12 / NFR-9: POST /pulls/:id/review keeps its response and creates no multi-run, for {agentId} and {all:true}', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'NoMulti', provider: 'openai', model: 'gpt-4.1', system_prompt: 's' },
+      })
+    ).json();
+
+    const one = (await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } })).json();
+    expect(one).toEqual({
+      pr_id: pr.id,
+      runs: [{ run_id: expect.any(String), agent_id: agent.id, agent_name: 'NoMulti' }],
+      reviews: [],
+    });
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    const all = (await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { all: true } })).json();
+    expect(Object.keys(all).sort()).toEqual(['pr_id', 'reviews', 'runs']);
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 + all.runs.length });
+
+    const rows = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.prId, pr.id));
+    expect(rows.map((r) => r.multiAgentRunId)).toEqual(rows.map(() => null));
+    expect(await pg.handle.db.select().from(t.multiAgentRuns).where(eq(t.multiAgentRuns.prId, pr.id))).toEqual([]);
+    await app.close();
+  });
+
   // ---- Project context (SPEC-01): attached repo docs injected into the prompt ----
 
   describe('project context in a run', () => {

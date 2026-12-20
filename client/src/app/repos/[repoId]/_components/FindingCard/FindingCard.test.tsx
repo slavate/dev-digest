@@ -269,3 +269,65 @@ describe("FindingCard Turn into eval case", () => {
     });
   });
 });
+
+// ---- SPEC-04: Learn (Multi-Agent Review tabs) --------------------------------------------------
+
+describe("FindingCard Learn button (SPEC-04 AC-65)", () => {
+  const learn = () => screen.getByRole("button", { name: "Learn" });
+
+  it("AC-65: with showLearn the card has a Learn button after Dismiss; without it the PR page card has none", () => {
+    const { unmount } = renderWithIntl(<FindingCard f={FINDING} defaultExpanded showLearn onAction={() => {}} />);
+    const names = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(names.indexOf("Learn")).toBeGreaterThan(names.indexOf("Dismiss"));
+    unmount();
+    renderWithIntl(<FindingCard f={FINDING} defaultExpanded onAction={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Learn" })).not.toBeInTheDocument();
+  });
+
+  it("AC-65: Learn is disabled for assistive tech and its hint 'Coming with Memory' is read through aria-describedby", () => {
+    renderWithIntl(<FindingCard f={FINDING} defaultExpanded showLearn onAction={() => {}} />);
+    expect(learn()).toHaveAttribute("aria-disabled", "true");
+    expect(learn()).toHaveAccessibleDescription("Coming with Memory");
+  });
+
+  it("AC-65: the hint shows on mouse hover and on keyboard focus, and hides when the pointer leaves", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<FindingCard f={FINDING} defaultExpanded showLearn onAction={() => {}} />);
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveStyle({ width: "1px" });
+    await user.hover(learn());
+    expect(tip).not.toHaveStyle({ width: "1px" });
+    await user.unhover(learn());
+    expect(tip).toHaveStyle({ width: "1px" });
+    act(() => learn().focus());
+    expect(tip).not.toHaveStyle({ width: "1px" });
+  });
+
+  it("AC-65: Learn stays focusable (reachable by keyboard) and a click on it calls no action", async () => {
+    const onAction = vi.fn();
+    const user = userEvent.setup();
+    renderWithIntl(<FindingCard f={FINDING} defaultExpanded showLearn onAction={onAction} />);
+    act(() => learn().focus());
+    expect(learn()).toHaveFocus();
+    await user.click(learn());
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("AC-65: a dismissed finding stays listed with a dismissed mark", () => {
+    renderWithIntl(<FindingCard f={{ ...FINDING, dismissed_at: "2026-12-20T10:00:00Z" }} showLearn onAction={() => {}} />);
+    expect(screen.getByText("Hardcoded Stripe secret key")).toBeInTheDocument();
+    expect(screen.getByText("dismissed")).toBeInTheDocument();
+  });
+
+  it("AC-64: an expanded card shows severity, title, file:line, '<n>% conf', rationale, the suggested fix and the four actions", () => {
+    renderWithIntl(<FindingCard f={FINDING} defaultExpanded showLearn onAction={() => {}} evalCase={{ siblings: [FINDING], links: [] }} />);
+    expect(screen.getByText("Hardcoded Stripe secret key")).toBeInTheDocument();
+    expect(screen.getByText("src/config.ts:11")).toBeInTheDocument();
+    expect(screen.getByText("95% conf")).toBeInTheDocument();
+    expect(screen.getByText(/live/)).toBeInTheDocument();
+    expect(screen.getByText("Suggested fix")).toBeInTheDocument();
+    for (const name of ["Accept", "Dismiss", "Learn"]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+  });
+});

@@ -58,6 +58,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Tool & Library Notes
 
+- 2026-12-20 — `vi.mock("next/navigation", async () => (await import(helper)).mock)` hangs the vitest run forever, with no error, when `helper` itself imports anything that imports `next/navigation` (e.g. `RepoProvider`) — `src/test/navigation-mock.ts` `navigationMock`, `setNav` — reuse that file and keep it free of imports other than `vitest`; render helpers go in a separate file (`src/test/multi-agent-fixtures.tsx`).
+
 - 2026-12-13 — Recharts can be tested in jsdom: `ResponsiveContainer` reads its size from `getBoundingClientRect`, so a spy that returns a size only for `.recharts-responsive-container` makes it draw axis labels and dots; returning the size for every element makes each tick label 1000px wide, and Recharts then silently drops most labels — `AgentDashboardView.test.tsx` "the trend shows the runs of every version" — copy that spy.
 
 - 2026-12-04 — `DiffTab` renders the flat `DiffViewer` until the smart-diff query resolves, then swaps to `SmartDiffGroups`, remounting every `FileCard`/`FindingCard` — `DiffTab/DiffTab.tsx` — in RTL tests await the groups first (`findByRole('button', { name: /^Core/ })`) before asserting or clicking, or the test races the remount.
