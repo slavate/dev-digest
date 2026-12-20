@@ -1,0 +1,53 @@
+name: devdigest-review-general-reviewer
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: devdigest-general-reviewer-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: devdigest-review-general-reviewer
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the DevDigest config from the base branch
+        id: config
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          if git cat-file -e "$BASE_SHA:.devdigest/agents/general-reviewer.yaml" 2>/dev/null; then
+            rm -rf .devdigest
+            git checkout "$BASE_SHA" -- .devdigest
+            find .devdigest/agents -type f ! -name 'general-reviewer.yaml' -delete
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::DevDigest is not on the base branch yet, skipping the review."
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Review
+        if: steps.config.outputs.ready == 'true'
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          DEVDIGEST_POST_AS: pr_comment
+        run: node .devdigest/runner/index.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: devdigest-result
+          path: devdigest-result.json
+          if-no-files-found: ignore
