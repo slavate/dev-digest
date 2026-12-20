@@ -8,7 +8,7 @@ import { render, screen, fireEvent, cleanup, waitFor, act, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import type { EvalCaseLink, FindingRecord } from "@devdigest/shared";
-import messages from "../../../../../../../../messages/en/prReview.json";
+import messages from "../../../../../../messages/en/prReview.json";
 import {
   Providers,
   finding as decided,

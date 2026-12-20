@@ -6,6 +6,7 @@ import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, API_BASE } from "../api";
 import { notify } from "../toast";
+import { multiAgentKeys } from "./multi-agent";
 import type {
   FindingActionKind,
   PrReviewComment,
@@ -156,6 +157,8 @@ export function useFindingAction() {
       ),
     onSuccess: (_d, { prId }) => {
       if (prId) qc.invalidateQueries({ queryKey: ["reviews", prId] });
+      // The Multi-Agent Review page lists the same findings and groups them.
+      qc.invalidateQueries({ queryKey: multiAgentKeys.all });
     },
   });
 }

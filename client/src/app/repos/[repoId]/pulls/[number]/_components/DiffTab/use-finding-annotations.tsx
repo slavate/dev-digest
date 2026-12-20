@@ -9,8 +9,8 @@ import { SEV } from "@devdigest/ui";
 import type { Severity } from "@devdigest/shared";
 import type { DiffAnnotations, FileAnnotations } from "@/components/diff-viewer";
 import { usePrReviews, useFindingAction } from "@/lib/hooks/reviews";
-import { FindingCard } from "../FindingCard/FindingCard";
-import { useEvalCaseLinks } from "../FindingCard/use-eval-case-links";
+import { FindingCard } from "../../../../_components/FindingCard/FindingCard";
+import { useEvalCaseLinks } from "../../../../_components/FindingCard/use-eval-case-links";
 import { findingsByFile, isCounted, latestFindings, topSeverity } from "./findings-on-diff";
 
 const MARKER_KEY = {

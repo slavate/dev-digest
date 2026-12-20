@@ -120,7 +120,7 @@ run, result page (Columns / Tabs + Where agents disagree).
 - Change:
   - GLOBAL section with one item, **Multi-Agent Review** (Users icon) → `/repos/:repoId/multi-agent`, which replaces itself with the
     latest multi-run, or with `configure` when there is none.
-  - Configure run from `RunConfig`: PR select without `stale`, newest first; agent cards; **Select all** ↔ **Clear all**; button text
+  - Configure run from `RunConfig`: PR select with every PR, newest first; agent cards; **Select all** ↔ **Clear all**; button text
     by count; estimate line; placeholder without a PR; no-agents state; merged warning; preselection from `?pr=&agents=`.
   - Show 404 and 409 answers on the page; a 404 also reloads the agents.
 - Acceptance: covers AC-40…AC-49, AC-70, AC-72, AC-74, AC-76, EC-9, EC-17, NFR-6. `cd client && ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/vitest run`

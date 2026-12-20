@@ -1,0 +1,40 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  head: { padding: "18px 28px 4px", display: "flex", alignItems: "center", gap: 12 } satisfies CSSProperties,
+  h1: { fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em" } satisfies CSSProperties,
+  count: { fontSize: 12.5, color: "var(--text-muted)" } satisfies CSSProperties,
+  switch: {
+    marginLeft: "auto",
+    display: "flex",
+    gap: 2,
+    background: "var(--bg-surface)",
+    border: "1px solid var(--border)",
+    borderRadius: 7,
+    padding: 2,
+  } satisfies CSSProperties,
+  switchBtn: (on: boolean): CSSProperties => ({
+    padding: "4px 12px",
+    fontSize: 11.5,
+    fontWeight: 600,
+    borderRadius: 5,
+    border: "none",
+    cursor: "pointer",
+    background: on ? "var(--bg-elevated)" : "transparent",
+    color: on ? "var(--text-primary)" : "var(--text-muted)",
+  }),
+  meta: {
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    padding: "14px 28px",
+    borderBottom: "1px solid var(--border)",
+    fontSize: 12.5,
+    color: "var(--text-secondary)",
+  } satisfies CSSProperties,
+  prNumber: { color: "var(--text-muted)" } satisfies CSSProperties,
+  prTitle: { fontWeight: 600, color: "var(--text-primary)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } satisfies CSSProperties,
+  metaRight: { marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 } satisfies CSSProperties,
+  conflicts: { padding: "0 28px 40px" } satisfies CSSProperties,
+  skeleton: { padding: 28, display: "flex", flexDirection: "column", gap: 16 } satisfies CSSProperties,
+} as const;

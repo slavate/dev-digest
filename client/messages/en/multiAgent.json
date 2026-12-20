@@ -1,0 +1,58 @@
+{
+  "title": "Multi-Agent Review",
+  "configureRun": "Configure run",
+  "configureRunTooltip": "Change PR or agents",
+  "agentsParallel": "{count, plural, one {# selected agent} other {# selected agents}} · parallel",
+  "view": {
+    "label": "View",
+    "columns": "Columns",
+    "tabs": "Tabs"
+  },
+  "meta": "{count, plural, one {# agent} other {# agents}} · parallel fan-out · {total} total · {cost}",
+  "viewTrace": "View trace",
+  "findingsCount": "{count, plural, one {# finding} other {# findings}}",
+  "noFindings": "No findings",
+  "noSummary": "No summary.",
+  "status": {
+    "running": "Running…",
+    "failed": "Failed",
+    "cancelled": "Cancelled"
+  },
+  "notFound": "Multi-agent run not found",
+  "loadError": "Couldn't load the multi-agent run",
+  "retry": "Retry",
+  "empty": {
+    "title": "No agents selected",
+    "body": "Pick at least one agent to fan out this review. Configure the run to choose agents."
+  },
+  "conflicts": {
+    "title": "Where agents disagree",
+    "onlyConflicts": "Show only conflicts",
+    "empty": "Nothing to compare",
+    "didNotFlag": "did not flag"
+  },
+  "configure": {
+    "title": "Run a Multi-Agent Review",
+    "subtitle": "Pick a pull request and choose which agents to fan out — they run in parallel and you compare their findings side by side.",
+    "pullRequest": "Pull request",
+    "selectPr": "Select a pull request…",
+    "prItem": "#{number} · {title}",
+    "agents": "Agents to run",
+    "selectAll": "Select all",
+    "clearAll": "Clear all",
+    "pickPrFirst": "Pick a pull request first",
+    "pickPrBody": "Choose which PR to review above, then select the agents to run on it.",
+    "runNone": "Select agents",
+    "runOne": "Run 1 agent",
+    "runMulti": "Run multi-agent review ({count})",
+    "estimate": "≈ {seconds} · {cost} · parallel fan-out",
+    "mergedWarning": "Already merged — review is informational",
+    "alreadyRunning": "A multi-agent review of this PR is already running",
+    "openRun": "Open it",
+    "noAgents": {
+      "title": "No agents yet",
+      "body": "Create an agent to run a multi-agent review.",
+      "cta": "Go to Agents"
+    }
+  }
+}
