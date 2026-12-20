@@ -153,6 +153,14 @@ run, result page (Columns / Tabs + Where agents disagree).
 - Acceptance: covers AC-54, AC-66, AC-67, EC-7, EC-8, NFR-6. `cd client && ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/vitest run`
 - Depends on: T9
 
+### T12 — Promote the shared PR components (frontend)
+- Files: `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/*`, `client/src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/*`, `client/src/app/repos/[repoId]/pulls/_components/RunCostBadge/*` (move all three to `client/src/app/repos/[repoId]/_components/`), and every file that imports them (edit, import lines only)
+- Change: move the folders with `git mv`, keep their content and inner structure, update the import paths. No copies, no re-exports at
+  the old paths, no behavior change. Reason: rule FE-1, a route must not import another route's `_components`. This replaces
+  "Import it from its current place" in T9.
+- Acceptance: no import of `pulls/` from `multi-agent/`, and none from `repos/[repoId]/_components/` into a child route. `cd client && ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/vitest run`
+- Depends on: T11
+
 ## Spec coverage
 | Criterion | Task(s) | Proven by |
 |---|---|---|
@@ -187,4 +195,4 @@ run, result page (Columns / Tabs + Where agents disagree).
 
 ## Execution mode
 - Mode: multi-agent. Agent chain: implementer ×2 → architecture-reviewer → test-writer → plan-verifier → /pr-self-review
-- Task groups: G1 = T1–T5 (contracts, backend) · G2 = T6–T11 (client, after G1, parallel with G1: no)
+- Task groups: G1 = T1–T5 (contracts, backend) · G2 = T6–T11 (client, after G1, parallel with G1: no) · G3 = T12 (client, after G2)
