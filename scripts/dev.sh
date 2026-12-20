@@ -78,6 +78,8 @@ install_if_needed server
 # reviewer-core's RAW source is imported by the API at runtime (tsconfig alias);
 # without its deps the API crashes at boot with ERR_MODULE_NOT_FOUND. It uses npm.
 [ -d reviewer-core/node_modules ] || { log "installing deps in reviewer-core"; (cd reviewer-core && npm ci); }
+# Export to CI commits the bundled runner (agent-runner/dist) into the target repo.
+[ "$DB_ONLY" -eq 0 ] && { log "building agent-runner"; (cd agent-runner && pnpm install && pnpm build); }
 
 # --- migrate + seed ----------------------------------------------------------
 log "applying migrations"

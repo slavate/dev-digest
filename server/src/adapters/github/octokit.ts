@@ -272,17 +272,20 @@ export class OctokitGitHubClient implements GitHubClient {
           const name = repo.name;
           const g = this.octokit.rest.git;
 
-          // Parent commit: the target branch if it already exists, else the base.
-          let parentSha: string;
+          // Parent commit: the target branch if it exists (unless `reset`), else the base.
           let branchExists = false;
+          let existingSha = '';
           try {
             const ref = await g.getRef({ owner, repo: name, ref: `heads/${payload.branch}` });
-            parentSha = ref.data.object.sha;
+            existingSha = ref.data.object.sha;
             branchExists = true;
           } catch {
-            const baseRef = await g.getRef({ owner, repo: name, ref: `heads/${payload.base}` });
-            parentSha = baseRef.data.object.sha;
+            // branch does not exist yet
           }
+          const parentSha =
+            branchExists && !payload.reset
+              ? existingSha
+              : (await g.getRef({ owner, repo: name, ref: `heads/${payload.base}` })).data.object.sha;
 
           // New tree layered on the parent's tree (so unrelated files are kept).
           const parentCommit = await g.getCommit({ owner, repo: name, commit_sha: parentSha });

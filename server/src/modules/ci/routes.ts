@@ -10,9 +10,9 @@ import type { CiActionsClient } from './actions-client.js';
 /**
  * A4 — Export-to-CI + CI Runs (§12, owner A4).
  *   POST /agents/:id/export-ci   → generate workflow artifacts (+ open PR), persist install
- *   GET  /ci-runs                → ingest from Actions API + list ci_runs
+ *   GET  /ci-runs                → read our workflow runs from the Actions API + list ci_runs
  *   GET  /ci-installations       → list installations for the workspace
- *   POST /ci-runs/ingest         → force an ingestion pass (returns count)
+ *   GET  /ci-secret?repo=        → is the LLM key in the repo's Actions secrets
  *
  * Tests inject a mock Actions client by decorating the Fastify app with
  * `ciActionsClient` before registering modules; in production the service
@@ -32,11 +32,11 @@ export default async function ciRoutes(appBase: FastifyInstance) {
     return service.export(workspaceId, req.params.id, req.body);
   });
 
-  const RunsQuery = z.object({ ingest: z.enum(['true', 'false']).optional() });
+  const RunsQuery = z.object({ agent_id: z.string().uuid().optional(), ingest: z.enum(['true', 'false']).optional() });
 
   app.get('/ci-runs', { schema: { querystring: RunsQuery } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);
-    return service.listRuns(workspaceId, { ingest: req.query.ingest !== 'false' });
+    return service.listRuns(workspaceId, { agentId: req.query.agent_id, ingest: req.query.ingest !== 'false' });
   });
 
   app.get('/ci-installations', async (req) => {
@@ -44,9 +44,7 @@ export default async function ciRoutes(appBase: FastifyInstance) {
     return service.listInstallations(workspaceId);
   });
 
-  app.post('/ci-runs/ingest', async (req) => {
-    const { workspaceId } = await getContext(app.container, req);
-    const count = await service.ingest(workspaceId);
-    return { ingested: count };
-  });
+  const SecretQuery = z.object({ repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/) });
+
+  app.get('/ci-secret', { schema: { querystring: SecretQuery } }, async (req) => service.secretStatus(req.query.repo));
 }

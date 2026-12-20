@@ -98,8 +98,10 @@ export type AgentManifestInput = z.input<typeof AgentManifest>;
 export const CiExportInput = z.object({
   repo: z.string().min(1), // "owner/name"
   target: CiTarget.default('gha'),
-  /** "open_pr" opens a PR with the files; "files" just returns/persists them. */
-  action: z.enum(['open_pr', 'files']).default('open_pr'),
+  /** "preview" returns the files and writes nothing; "open_pr" opens a PR; "files" returns them and records the install. */
+  action: z.enum(['preview', 'open_pr', 'files']).default('open_pr'),
+  /** Edited workflow text (the only free-text field); replaces the generated workflow file. */
+  workflow: z.string().min(1).max(100_000).optional(),
   post_as: z.enum(['github_review', 'pr_comment', 'none']).default('github_review'),
   triggers: z.array(z.string()).default(['opened', 'synchronize', 'reopened']),
   base: z.string().default('main'),
@@ -115,12 +117,14 @@ export const CiInstallation = z.object({
   repo: z.string(),
   target_type: CiTarget,
   installed_at: z.string(),
+  slug: z.string().nullable(),
+  version: z.number().int().nullable(),
 });
 export type CiInstallation = z.infer<typeof CiInstallation>;
 
 /** Response of `POST /agents/:id/export-ci`. */
 export const CiExport = z.object({
-  installation: CiInstallation,
+  installation: CiInstallation.nullable(), // null for preview
   files: z.array(CiFile),
   pr_url: z.string().nullable(),
 });
@@ -140,10 +144,24 @@ export const CiRun = z.object({
   cost_usd: z.number().nullable(),
   github_url: z.string().nullable(),
   source: z.string().nullable(),
-  agent: z.string().nullish(),
+  agent_id: z.string().nullable(),
+  agent_name: z.string().nullable(),
+  repo: z.string().nullable(),
+  verdict: Verdict.nullable(),
   duration_s: z.number().nullish(),
 });
 export type CiRun = z.infer<typeof CiRun>;
+
+/** Response of `GET /ci-runs`: runs plus per-repo read errors. */
+export const CiRunsResult = z.object({
+  runs: z.array(CiRun),
+  errors: z.array(z.object({ repo: z.string(), message: z.string() })),
+});
+export type CiRunsResult = z.infer<typeof CiRunsResult>;
+
+/** Response of `GET /ci-secret`: is OPENROUTER_API_KEY in the repo's Actions secrets (null = GitHub did not say). */
+export const CiSecretStatus = z.object({ set: z.boolean().nullable() });
+export type CiSecretStatus = z.infer<typeof CiSecretStatus>;
 
 /**
  * The artifact shape uploaded by the CI action (`devdigest-result.json`).

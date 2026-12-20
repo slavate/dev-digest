@@ -1,5 +1,6 @@
 import type { CiInstallation, CiRun, CiTarget } from '@devdigest/shared/contracts/eval-ci';
 import * as t from '../../db/schema.js';
+import type { CiRunRow } from './repository.js';
 
 /** Map a `ci_installations` row to its DTO. */
 export function installationToDto(row: typeof t.ciInstallations.$inferSelect): CiInstallation {
@@ -9,21 +10,27 @@ export function installationToDto(row: typeof t.ciInstallations.$inferSelect): C
     repo: row.repo,
     target_type: row.targetType as CiTarget,
     installed_at: row.installedAt.toISOString(),
+    slug: row.slug,
+    version: row.version,
   };
 }
 
-/** Map a `ci_runs` row to its DTO. */
-export function runToDto(row: typeof t.ciRuns.$inferSelect): CiRun {
+/** Map a joined `ci_runs` row to its DTO. */
+export function runToDto({ run, repo, agentId, agentName, durationMs }: CiRunRow): CiRun {
   return {
-    id: row.id,
-    ci_installation_id: row.ciInstallationId,
-    pr_number: row.prNumber,
-    ran_at: row.ranAt?.toISOString() ?? null,
-    status: row.status,
-    findings_count: row.findingsCount,
-    cost_usd: row.costUsd,
-    github_url: row.githubUrl,
-    source: row.source,
-    duration_s: null,
+    id: run.id,
+    ci_installation_id: run.ciInstallationId,
+    pr_number: run.prNumber,
+    ran_at: run.ranAt?.toISOString() ?? null,
+    status: run.status,
+    findings_count: run.findingsCount,
+    cost_usd: run.costUsd,
+    github_url: run.githubUrl,
+    source: run.source,
+    agent_id: agentId,
+    agent_name: agentName,
+    repo,
+    verdict: run.verdict as CiRun['verdict'],
+    duration_s: durationMs === null ? null : durationMs / 1000,
   };
 }

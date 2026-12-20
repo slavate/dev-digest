@@ -7,8 +7,9 @@ import {
   RESULT_FILE,
   RUNNER_DIR,
   SKILLS_DIR,
-  WORKFLOW_PATH,
+  WORKFLOWS_DIR,
 } from './constants.js';
+import { workflowFile } from './helpers.js';
 
 /** Agent shape consumed by the file generators. */
 export interface GeneratorAgent {
@@ -27,12 +28,6 @@ export function generateFiles(input: CiExportInput, agent: GeneratorAgent, runne
   const files: CiFile[] = [];
 
   files.push({
-    path: WORKFLOW_PATH,
-    contents: workflowYaml(input),
-    editable: true,
-  });
-
-  files.push({
     path: `${AGENTS_DIR}/${agent.slug}.yaml`,
     contents: agentYaml(agent),
     editable: true,
@@ -40,7 +35,7 @@ export function generateFiles(input: CiExportInput, agent: GeneratorAgent, runne
 
   for (const s of agent.skills) {
     files.push({
-      path: `${SKILLS_DIR}/${s.slug}.md`,
+      path: `${SKILLS_DIR}/${agent.slug}/${s.slug}.md`,
       contents: `# ${s.name}\n\n${s.body}\n`,
       editable: true,
     });
@@ -52,6 +47,12 @@ export function generateFiles(input: CiExportInput, agent: GeneratorAgent, runne
     editable: true,
   });
 
+  files.push({
+    path: `${WORKFLOWS_DIR}/${workflowFile(agent.slug)}`,
+    contents: input.workflow ?? workflowYaml(input, agent.slug),
+    editable: true,
+  });
+
   return [...files, ...runner];
 }
 
@@ -59,9 +60,10 @@ export function generateFiles(input: CiExportInput, agent: GeneratorAgent, runne
  * Build the GitHub Actions workflow. Fork PRs are skipped (they get no secrets), and the PR's
  * own `.devdigest/` is replaced by the base commit's copy so a PR cannot edit its reviewer.
  */
-export function workflowYaml(input: Pick<CiExportInput, 'triggers' | 'post_as'>): string {
+export function workflowYaml(input: Pick<CiExportInput, 'triggers' | 'post_as'>, slug: string): string {
   const types = ALLOWED_TRIGGERS.filter((x) => input.triggers.includes(x));
-  return `name: DevDigest Review
+  const name = workflowFile(slug).replace(/\.yml$/, '');
+  return `name: ${name}
 on:
   pull_request:
     types: [${(types.length > 0 ? types : ALLOWED_TRIGGERS).join(', ')}]
@@ -70,9 +72,14 @@ permissions:
   contents: read
   pull-requests: write
 
+concurrency:
+  group: devdigest-${slug}-\${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   review:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    name: ${name}
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -84,9 +91,10 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          if git cat-file -e "$BASE_SHA:${RUNNER_DIR}/index.js" 2>/dev/null; then
+          if git cat-file -e "$BASE_SHA:${AGENTS_DIR}/${slug}.yaml" 2>/dev/null; then
             rm -rf .devdigest
             git checkout "$BASE_SHA" -- .devdigest
+            find ${AGENTS_DIR} -type f ! -name '${slug}.yaml' -delete
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::DevDigest is not on the base branch yet, skipping the review."
@@ -121,7 +129,7 @@ export function agentYaml(agent: GeneratorAgent): string {
     `strategy: ${q(agent.strategy)}`,
     `ci_fail_on: ${q(agent.ciFailOn)}`,
     `system_prompt: ${q(agent.systemPrompt)}`,
-    `skills: ${q(agent.skills.map((s) => s.slug))}`,
+    `skills: ${q(agent.skills.map((s) => `${agent.slug}/${s.slug}`))}`,
     '',
   ].join('\n');
 }

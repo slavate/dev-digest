@@ -3,8 +3,11 @@
 /** Source tag persisted on ingested CI runs. */
 export const CI_RUN_SOURCE = 'github_actions';
 
-/** Generated workflow path added by the export. */
-export const WORKFLOW_PATH = '.github/workflows/devdigest-review.yml';
+/** Directory of the generated workflow files (one per agent). */
+export const WORKFLOWS_DIR = '.github/workflows';
+
+/** Most recent runs returned by `GET /ci-runs`. */
+export const CI_RUNS_LIMIT = 200;
 
 /** Default PR title used when opening the export PR. */
 export const EXPORT_PR_TITLE = 'Add DevDigest CI review';
@@ -40,3 +43,6 @@ export const RUN_STATUS = {
   failed: 'failed',
   running: 'running',
 } as const;
+
+/** The Actions secret the runner reads its LLM key from. */
+export const LLM_SECRET = 'OPENROUTER_API_KEY';
