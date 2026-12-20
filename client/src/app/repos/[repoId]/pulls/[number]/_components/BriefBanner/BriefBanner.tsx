@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Badge, Button, CircularScore, Icon } from "@devdigest/ui";
 import type { PrBriefRecord, ReviewRecord } from "@devdigest/shared";
-import { formatCost } from "../../../_components/RunCostBadge/helpers";
+import { formatCost } from "../../../../_components/RunCostBadge/helpers";
 import { relativeTime } from "../../../helpers";
 import { VERDICT_META } from "../VerdictBanner/constants";
 import { HoverTip } from "./HoverTip";

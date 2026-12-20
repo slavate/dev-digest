@@ -1,0 +1,61 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  root: { padding: "20px 28px 16px" } satisfies CSSProperties,
+  // Up to 5 columns share the width, each at least 220px; more (or no room) scroll sideways (AC-59).
+  grid: {
+    display: "grid",
+    gridAutoFlow: "column",
+    gridAutoColumns: "minmax(max(220px, calc((100% - 48px) / 5)), 1fr)",
+    gap: 12,
+    overflowX: "auto",
+  } satisfies CSSProperties,
+  col: {
+    border: "1px solid var(--border)",
+    borderRadius: 9,
+    background: "var(--bg-elevated)",
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
+    minWidth: 0,
+  } satisfies CSSProperties,
+  head: (color: string): CSSProperties => ({
+    padding: 12,
+    borderBottom: "1px solid var(--border)",
+    borderTop: "2px solid " + color,
+    display: "flex",
+    alignItems: "center",
+    gap: 9,
+  }),
+  headMain: { minWidth: 0, flex: 1 } satisfies CSSProperties,
+  name: { fontSize: 12.5, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } satisfies CSSProperties,
+  sub: (color: string): CSSProperties => ({ fontSize: 10.5, color }),
+  body: { padding: 12, display: "flex", flexDirection: "column", gap: 7, flex: 1 } satisfies CSSProperties,
+  mini: (color: string, dismissed: boolean): CSSProperties => ({
+    padding: "8px 10px",
+    borderRadius: 6,
+    background: "var(--bg-surface)",
+    borderLeft: "2px solid " + color,
+    opacity: dismissed ? 0.55 : 1,
+  }),
+  miniTitle: { display: "flex", alignItems: "center", gap: 6 } satisfies CSSProperties,
+  miniText: (dismissed: boolean): CSSProperties => ({
+    fontSize: 12,
+    fontWeight: 600,
+    lineHeight: 1.3,
+    overflowWrap: "anywhere",
+    textDecoration: dismissed ? "line-through" : "none",
+  }),
+  miniFile: { fontSize: 10.5, color: "var(--text-muted)", marginTop: 4, overflowWrap: "anywhere" } satisfies CSSProperties,
+  text: { fontSize: 12, color: "var(--text-muted)", lineHeight: 1.45, overflowWrap: "anywhere" } satisfies CSSProperties,
+  error: { fontSize: 12, color: "var(--crit)", lineHeight: 1.45, overflowWrap: "anywhere" } satisfies CSSProperties,
+  foot: {
+    padding: "9px 12px",
+    borderTop: "1px solid var(--border)",
+    background: "var(--bg-surface)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+  } satisfies CSSProperties,
+  count: { fontSize: 11, color: "var(--text-muted)" } satisfies CSSProperties,
+} as const;

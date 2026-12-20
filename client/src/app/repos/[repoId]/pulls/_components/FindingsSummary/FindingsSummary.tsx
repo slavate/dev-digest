@@ -8,7 +8,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon, SEV, CategoryTag, ConfidenceNum, type Category } from "@devdigest/ui";
 import type { FindingPreview, Severity } from "@devdigest/shared";
-import { lineLabel } from "../../[number]/_components/FindingCard/helpers";
+import { lineLabel } from "../../../_components/FindingCard/helpers";
 import { CLOSE_DELAY_MS, POPOVER_GAP, POPOVER_MAX_HEIGHT, SEVERITIES } from "./constants";
 import { sortForPreview } from "./helpers";
 import { s } from "./styles";

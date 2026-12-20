@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Severity } from './findings.js';
+import { FindingRecord } from './review-api.js';
 
 /**
  * A5 — Observability / Multi-agent contracts (L07).
@@ -19,18 +20,6 @@ import { Severity } from './findings.js';
 // Multi-Agent Review
 // ---------------------------------------------------------------------------
 
-/** A finding as surfaced in a multi-agent column (subset of FindingRecord). */
-export const AgentColumnFinding = z.object({
-  id: z.string(),
-  severity: Severity,
-  category: z.string(),
-  title: z.string(),
-  file: z.string(),
-  start_line: z.number().int(),
-  kind: z.string().nullish(),
-});
-export type AgentColumnFinding = z.infer<typeof AgentColumnFinding>;
-
 /** One agent's result column in the multi-agent review. */
 export const AgentColumn = z.object({
   run_id: z.string(),
@@ -38,13 +27,16 @@ export const AgentColumn = z.object({
   agent_name: z.string(),
   provider: z.string().nullable(),
   model: z.string().nullable(),
-  status: z.enum(['done', 'failed', 'running']),
+  status: z.enum(['done', 'failed', 'running', 'cancelled']),
   verdict: z.string().nullable(),
   score: z.number().int().nullable(),
   summary: z.string().nullable(),
   duration_ms: z.number().int().nullable(),
   cost_usd: z.number().nullable(),
-  findings: z.array(AgentColumnFinding),
+  ran_at: z.string().nullable(),
+  /** Error text of a failed run. */
+  error: z.string().nullable(),
+  findings: z.array(FindingRecord),
 });
 export type AgentColumn = z.infer<typeof AgentColumn>;
 
@@ -54,6 +46,9 @@ export const ConflictTake = z.object({
   persona: z.string(),
   /** Severity if the agent flagged it, or 'ignored' when it did not. */
   verdict: z.union([Severity, z.literal('ignored')]),
+  /** Ids of this agent's findings in the group; empty when verdict is 'ignored'. */
+  finding_ids: z.array(z.string()),
+  /** Rationale of the highest-severity finding; empty when 'ignored'. */
   note: z.string(),
 });
 export type ConflictTake = z.infer<typeof ConflictTake>;
@@ -67,6 +62,8 @@ export const Conflict = z.object({
   file: z.string(),
   line: z.number().int(),
   title: z.string(),
+  /** True when an agent did not flag the group or the takes carry more than one severity. */
+  conflict: z.boolean(),
   takes: z.array(ConflictTake),
 });
 export type Conflict = z.infer<typeof Conflict>;
@@ -76,14 +73,19 @@ export const MultiAgentRun = z.object({
   id: z.string(),
   pr_id: z.string(),
   pr_number: z.number().int().nullish(),
+  pr_title: z.string().nullish(),
   ran_at: z.string(),
   agent_count: z.number().int(),
-  total_duration_ms: z.number().int(),
+  total_duration_ms: z.number().int().nullable(),
   total_cost_usd: z.number().nullable(),
   columns: z.array(AgentColumn),
   conflicts: z.array(Conflict),
 });
 export type MultiAgentRun = z.infer<typeof MultiAgentRun>;
+
+/** Response of GET /repos/:id/multi-agent-runs/latest. */
+export const LatestMultiAgentRun = z.object({ id: z.string().nullable() });
+export type LatestMultiAgentRun = z.infer<typeof LatestMultiAgentRun>;
 
 // ---------------------------------------------------------------------------
 // Per-agent Stats (GET /agents/:id/stats)

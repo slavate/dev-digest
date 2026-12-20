@@ -8,11 +8,17 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## What Works
 
+- 2026-12-20 — To prove that agents run in parallel, or to hold a run open for a 409 test, use a fake LLM that blocks on a gate instead of timing: `allStarted(n)` resolves only when n review calls wait at once, `release()` lets them finish — `test/helpers/gated-llm.ts` `GatedLLMProvider`, used in `test/runs.it.test.ts` — release the gate in `afterEach`: `buildApp` reaps every `running` `agent_runs` row on boot, so a run left open turns `failed` when the next app starts on the same DB.
+
 - 2026-12-01 — Read clone files in a feature service through the `container.git.readFile(repoRef, path)` port, not `platform/contained-read.ts` `readContainedFile`: the port is containment-checked too, and it-tests stub it with `MockGitClient({ files })` (no temp clone dir), while `repo-intel` can be faked with `overrides.repoIntel = { getConventionSamples } as unknown as RepoIntel` — `modules/conventions/service.ts` `readAll`, `test/conventions.it.test.ts` — note the mock returns `''` (not a throw) for unknown paths, so treat empty content as "missing".
 
 - 2026-11-20 — it-tests can hit `GET /repos/:id/pulls` with no GitHub mock (the sync error is swallowed and persisted PRs are served), and `MockLLMProvider` reports `costUsd: 0.001` per structured call — `test/reviews.it.test.ts` "run cost" — reuse `appWith()` + `setupRepoAndPr()` and insert edge-case `agentRuns` rows directly instead of driving failures through the LLM.
 
 ## What Doesn't Work
+- 2026-12-20 — Supersedes 2026-12-19 (multi-run time window; `computeConflicts` by exact line): resolved by SPEC-04 — members are linked by `agent_runs.multi_agent_run_id`, and `computeConflicts` returns every group (overlapping range + similar title) with a `conflict` flag — `modules/runs/repository.ts`, `modules/runs/conflicts.ts`, `test/runs-conflicts.test.ts` — multi-run data can be trusted; runs in one multi-run are still unbounded in parallel on purpose (AC-8).
+- 2026-12-19 — Multi-run membership is a time window, not a link: members are every `agent_runs` row of the PR with `ran_at >= multi_agent_runs.ran_at - 2s`, no upper bound, so later single/MCP runs and a second multi-run on the same PR leak into an older multi-run — `modules/runs/repository.ts` `agentRunsForPullSince` — don't trust multi-run data until `agent_runs.multi_agent_run_id` exists (SPEC-04 AC-2).
+- 2026-12-19 — The p-queue in `runMultiAgent` does not bound LLM concurrency: its job calls `reviews.runReview`, which starts `executeRuns` fire-and-forget and returns, so every agent hits the provider at once — `modules/runs/service.ts` `registerJobHandler`, `modules/reviews/service.ts` `runReview` — await the execution (or add a real limiter) if you need a concurrency cap.
+- 2026-12-19 — `computeConflicts` keys groups on exact `file:start_line` (no range overlap, no title similarity) and drops groups where every agent agreed, so it cannot feed a "show all groups / only conflicts" toggle — `modules/runs/conflicts.ts` `computeConflicts` — return all groups with a `conflict` flag (SPEC-04 AC-25…AC-31).
 
 - 2026-12-07 — `POST /repos/:id/refresh` does not advance the clone: it enqueues `clone`, which on an existing clone only runs a bare `fetch` (no reset), so the working tree and the repo-intel index stay on the old commit, and Project Context cannot list docs merged to `main` since then (index stayed at 9827da5 after refresh; resync moved it to 1bb335b) — `modules/repos/service.ts` `refresh`, `adapters/git/simple-git.ts` `clone` vs `sync` — use `POST /repos/:id/resync` (fetch + `reset --hard` + reindex) before demos or tests that need the latest default branch.
 
@@ -41,6 +47,7 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-11-20 — `PromptCache` in `platform/model-router.ts` defaults to `now = () => 0`, so entries never expire — pass a real clock if you ever wire it.
 
 ## Tool & Library Notes
+- 2026-12-20 — Route rate limits do nothing in normal it-tests: the plugin is registered only when `nodeEnv !== 'test'`, so a route's `config.rateLimit` is silently ignored — `src/app.ts` `buildApp`, `test/runs.it.test.ts` "NFR-7" — build the app with `NODE_ENV=production` config to test a 429.
 - 2026-12-13 — Fastify gives a POST without a body `null`, not `undefined`, so a body schema with `.optional()` answers 422 — `modules/eval/routes.ts` `POST /agents/:id/eval-runs` — use `.nullish()` for an optional body.
 - 2026-12-13 — `pnpm typecheck` does not check `server/test/**` (tsconfig `include` is `src/**/*.ts`), so a test with wrong contract types still passes both typecheck and vitest — `server/tsconfig.json` — parse fixtures with the Zod contract when the shape matters.
 - 2026-12-05 — A JS `Date` interpolated into a raw Drizzle `sql\`…\`` template is not bound by postgres-js, so the route answers 500 (seen in the `/pulls/:id/history` it-test; typecheck passes) — `modules/blast/repository.ts` `mergedOverlapping` `before` — pass `date.toISOString()` with an explicit `::timestamptz` cast, or use a column helper (`lt(col, date)`) where the left side is a real column.

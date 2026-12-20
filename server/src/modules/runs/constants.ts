@@ -7,10 +7,6 @@ import type { TrifectaComponent } from '@devdigest/shared';
 
 // ---- Multi-Agent assembly (service.ts) -------------------------------------
 
-/** Grace window (ms) subtracted from a multi-agent run's ranAt when collecting
- *  member agent_runs — absorbs clock skew between the INSERT and member rows. */
-export const MEMBER_RUN_GRACE_MS = 2000;
-
 /** How many trailing runs feed the per-agent findings-per-run trend. */
 export const TREND_WINDOW = 12;
 
@@ -58,3 +54,6 @@ export const TRIFECTA_LEG_ORDER: readonly TrifectaComponent[] = [
 
 /** Conflict rationale/note truncation length (conflicts.ts). */
 export const CONFLICT_NOTE_MAX_LEN = 160;
+
+/** Jaccard similarity of two finding titles' word sets at or above which they match (conflicts.ts). */
+export const FINDING_TITLE_SIMILARITY = 0.5;

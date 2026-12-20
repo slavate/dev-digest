@@ -94,6 +94,8 @@ export function Dropdown({
             borderRadius: 9,
             boxShadow: "var(--shadow-modal)",
             padding: 6,
+            maxHeight: "60vh",
+            overflowY: "auto",
             zIndex: 40,
             animation: "ddpop .12s ease",
           }}

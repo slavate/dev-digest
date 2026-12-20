@@ -21,7 +21,8 @@ import type { EvalCaseLink, FindingRecord, FindingActionKind } from "@devdigest/
 import { SEV_COLOR, SEV_COLOR_FALLBACK } from "./constants";
 import { lineLabel } from "./helpers";
 import { EvalCaseButton } from "./EvalCaseButton";
-import { githubBlobUrl } from "../../../../../../../lib/github-urls";
+import { LearnButton } from "./LearnButton";
+import { githubBlobUrl } from "../../../../../lib/github-urls";
 import { s } from "./styles";
 
 export function FindingCard({
@@ -33,6 +34,7 @@ export function FindingCard({
   repoFullName,
   headSha,
   evalCase,
+  showLearn,
 }: {
   f: FindingRecord;
   focused?: boolean;
@@ -43,6 +45,8 @@ export function FindingCard({
   headSha?: string | null;
   /** The review's findings and case links; without it the eval button is not shown. */
   evalCase?: { siblings: readonly FindingRecord[]; links: readonly EvalCaseLink[] };
+  /** Shows the disabled Learn button (Multi-Agent Review); the PR page does not. */
+  showLearn?: boolean;
 }) {
   const t = useTranslations("prReview");
   const [expanded, setExpanded] = React.useState(defaultExpanded ?? false);
@@ -63,7 +67,10 @@ export function FindingCard({
         </div>
         <div style={s.headerMain}>
           <div style={s.titleRow}>
-            <span style={s.title(muted, dismissed)}>{f.title}</span>
+            {/* No onClick: the click (mouse, Enter or Space) bubbles to the header, which toggles once. */}
+            <button type="button" aria-expanded={expanded} style={s.title(muted, dismissed)}>
+              {f.title}
+            </button>
             <CategoryTag category={f.category as Category} />
             {accepted && <span style={s.acceptedTag}>{t("finding.accepted")}</span>}
             {dismissed && <span style={s.dismissedTag}>{t("finding.dismissed")}</span>}
@@ -113,6 +120,7 @@ export function FindingCard({
             >
               {t("finding.dismiss")}
             </Button>
+            {showLearn && <LearnButton />}
             {evalCase && <EvalCaseButton f={f} siblings={evalCase.siblings} links={evalCase.links} />}
           </div>
         </div>

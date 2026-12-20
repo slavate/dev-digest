@@ -10,10 +10,11 @@ import { MemoryCurator } from './curator.js';
 /**
  * A5 — runs / observability module (§12, owner A5).
  *
- *   POST /pulls/:id/multi-agent-run   → run all enabled agents in parallel (p-queue)
- *                                       + built-in Lethal-Trifecta; returns columns+conflicts
+ *   POST /pulls/:id/multi-agent-run   → run the given (default: all enabled) agents in parallel
+ *                                       as one multi-run; returns it with columns `running`
  *   GET  /pulls/:id/multi-agent       → latest assembled multi-agent run for a PR
  *   GET  /multi-agent-runs/:id        → a specific assembled multi-agent run
+ *   GET  /repos/:id/multi-agent-runs/latest → { id } of the repo's latest multi-run (null when none)
  *   GET  /agents/:id/stats            → per-agent accept/dismiss/findings/cost/latency aggregates
  *   POST /memory/curate               → cross-session memory curator (dedupe/merge); ?dryRun
  *
@@ -26,7 +27,7 @@ import { MemoryCurator } from './curator.js';
 
 const MultiAgentRunBody = z
   .object({
-    agentIds: z.array(z.string().uuid()).optional(),
+    agentIds: z.array(z.string().uuid()).min(1).optional(),
     includeTrifecta: z.boolean().optional(),
   })
   .nullish();
@@ -44,8 +45,7 @@ export default async function runsRoutes(appBase: FastifyInstance) {
   const service = new RunsService(container);
   const curator = new MemoryCurator(container);
 
-  // Register the fan-out + curator job handlers once (idempotent).
-  service.registerJobHandler();
+  // Register the curator job handler once (idempotent).
   curator.registerJobHandler();
 
   // ---- Multi-Agent Review -------------------------------------------------
@@ -68,6 +68,11 @@ export default async function runsRoutes(appBase: FastifyInstance) {
   app.get('/multi-agent-runs/:id', { schema: { params: IdParams } }, async (req) => {
     const { workspaceId } = await getContext(container, req);
     return service.assembleMultiAgentRun(workspaceId, req.params.id);
+  });
+
+  app.get('/repos/:id/multi-agent-runs/latest', { schema: { params: IdParams } }, async (req) => {
+    const { workspaceId } = await getContext(container, req);
+    return service.latestIdForRepo(workspaceId, req.params.id);
   });
 
   // ---- Per-agent Stats ----------------------------------------------------
