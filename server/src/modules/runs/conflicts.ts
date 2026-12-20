@@ -1,82 +1,72 @@
 import type { Conflict, ConflictTake } from '@devdigest/shared/contracts/observability';
-import { CONFLICT_NOTE_MAX_LEN } from './constants.js';
-import { contention, locKey, truncate } from './helpers.js';
+import { CONFLICT_NOTE_MAX_LEN, FINDING_TITLE_SIMILARITY } from './constants.js';
+import { titleSimilarity, truncate } from './helpers.js';
 
 /**
- * A5 — conflict detection. A "conflict" is a code location (file:line) on which
- * the participating agents DISAGREE: at least one flagged it and at least one
- * other (that also produced a review in this run) did not, OR they assigned
- * divergent severities. Pure + deterministic; computed from persisted findings.
+ * A5 — finding groups. Findings of the `done` agents that name the same place
+ * (same file, overlapping inclusive line range, similar title) share one group;
+ * each group carries one take per agent, and `conflict` marks a group that an
+ * agent did not flag or whose takes carry more than one severity. Pure +
+ * deterministic; computed from persisted findings, never stored.
  */
+
+type Severity = 'CRITICAL' | 'WARNING' | 'SUGGESTION';
+
+const SEVERITY_RANK: Record<Severity, number> = { CRITICAL: 3, WARNING: 2, SUGGESTION: 1 };
 
 export interface AgentFindingInput {
   agentId: string;
   agentName: string;
-  /** true when this agent produced a review in the run (so silence = "did not flag"). */
-  reviewed: boolean;
   findings: {
+    id: string;
     file: string;
     start_line: number;
+    end_line: number;
     title: string;
-    severity: 'CRITICAL' | 'WARNING' | 'SUGGESTION';
-    rationale?: string | null;
+    severity: Severity;
+    rationale: string;
   }[];
 }
 
+type GroupFinding = AgentFindingInput['findings'][number];
+
+/** `agents` = the `done` agents in column order, with their findings that are not dismissed. */
 export function computeConflicts(agents: AgentFindingInput[]): Conflict[] {
   if (agents.length < 2) return [];
 
-  // Map location → { title, perAgentFinding }
-  type Loc = {
-    file: string;
-    line: number;
-    title: string;
-    byAgent: Map<string, { severity: ConflictTake['verdict']; note: string }>;
-  };
-  const locs = new Map<string, Loc>();
-
+  // A finding joins the first group whose FIRST finding it matches (no chaining).
+  const groups: { first: GroupFinding; byAgent: Map<string, GroupFinding[]> }[] = [];
   for (const a of agents) {
     for (const f of a.findings) {
-      const key = locKey(f.file, f.start_line);
-      let loc = locs.get(key);
-      if (!loc) {
-        loc = { file: f.file, line: f.start_line, title: f.title, byAgent: new Map() };
-        locs.set(key, loc);
+      let group = groups.find(
+        ({ first }) =>
+          first.file === f.file &&
+          first.start_line <= f.end_line &&
+          f.start_line <= first.end_line &&
+          titleSimilarity(first.title, f.title) >= FINDING_TITLE_SIMILARITY,
+      );
+      if (!group) {
+        group = { first: f, byAgent: new Map() };
+        groups.push(group);
       }
-      loc.byAgent.set(a.agentId, {
-        severity: f.severity,
-        note: truncate(f.rationale ?? f.title, CONFLICT_NOTE_MAX_LEN),
-      });
+      group.byAgent.set(a.agentId, [...(group.byAgent.get(a.agentId) ?? []), f]);
     }
   }
 
-  const conflicts: Conflict[] = [];
-  for (const loc of locs.values()) {
-    const flaggers = loc.byAgent.size;
-    const reviewers = agents.filter((a) => a.reviewed).length;
-    const severities = new Set([...loc.byAgent.values()].map((v) => v.severity));
-
-    // Disagreement when not every reviewing agent flagged it, OR severities differ.
-    const someSilent = flaggers < reviewers;
-    const divergentSeverity = severities.size > 1;
-    if (!someSilent && !divergentSeverity) continue;
-
-    const takes: ConflictTake[] = agents
-      .filter((a) => a.reviewed)
-      .map((a) => {
-        const hit = loc.byAgent.get(a.agentId);
-        return {
-          agent_id: a.agentId,
-          persona: a.agentName,
-          verdict: hit ? hit.severity : ('ignored' as const),
-          note: hit ? hit.note : 'did not flag this location',
-        };
-      });
-
-    conflicts.push({ file: loc.file, line: loc.line, title: loc.title, takes });
-  }
-
-  // Most-contended first (more divergent takes → higher up).
-  conflicts.sort((a, b) => contention(b) - contention(a));
-  return conflicts;
+  return groups.map(({ first, byAgent }) => {
+    const takes: ConflictTake[] = agents.map((a) => {
+      const hits = byAgent.get(a.agentId);
+      if (!hits) return { agent_id: a.agentId, persona: a.agentName, verdict: 'ignored', finding_ids: [], note: '' };
+      const top = hits.reduce((best, f) => (SEVERITY_RANK[f.severity] > SEVERITY_RANK[best.severity] ? f : best));
+      return {
+        agent_id: a.agentId,
+        persona: a.agentName,
+        verdict: top.severity,
+        finding_ids: hits.map((f) => f.id),
+        note: truncate(top.rationale, CONFLICT_NOTE_MAX_LEN),
+      };
+    });
+    const conflict = new Set(takes.map((tk) => tk.verdict)).size > 1;
+    return { file: first.file, line: first.start_line, title: first.title, conflict, takes };
+  });
 }

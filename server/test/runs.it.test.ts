@@ -96,37 +96,45 @@ async function setupRepoAndPr(db: PgFixture['handle']['db'], workspaceId: string
 
 // ----------------------------- pure-unit tests -----------------------------
 
+const fin = (id: string, line: number, title: string, severity: 'CRITICAL' | 'WARNING' | 'SUGGESTION') => ({
+  id,
+  file: 'x.ts',
+  start_line: line,
+  end_line: line,
+  title,
+  severity,
+  rationale: `why ${id}`,
+});
+
 describe('A5 conflict detection (pure)', () => {
   it('flags a location one agent flags and another ignores', () => {
     const conflicts = computeConflicts([
-      {
-        agentId: 'a',
-        agentName: 'Security',
-        reviewed: true,
-        findings: [{ file: 'x.ts', start_line: 10, title: 'Magic number', severity: 'SUGGESTION' }],
-      },
-      { agentId: 'b', agentName: 'Perf', reviewed: true, findings: [] },
+      { agentId: 'a', agentName: 'Security', findings: [fin('f1', 10, 'Magic number', 'SUGGESTION')] },
+      { agentId: 'b', agentName: 'Perf', findings: [] },
     ]);
     expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]!.conflict).toBe(true);
     const takes = conflicts[0]!.takes;
-    expect(takes.find((t) => t.agent_id === 'a')!.verdict).toBe('SUGGESTION');
-    expect(takes.find((t) => t.agent_id === 'b')!.verdict).toBe('ignored');
+    expect(takes.find((t) => t.agent_id === 'a')).toMatchObject({ verdict: 'SUGGESTION', finding_ids: ['f1'], note: 'why f1' });
+    expect(takes.find((t) => t.agent_id === 'b')).toMatchObject({ verdict: 'ignored', finding_ids: [], note: '' });
   });
 
-  it('no conflict when all reviewing agents agree on the same severity', () => {
+  it('returns the group without the conflict mark when all agents agree on the same severity', () => {
     const conflicts = computeConflicts([
-      { agentId: 'a', agentName: 'A', reviewed: true, findings: [{ file: 'x.ts', start_line: 1, title: 't', severity: 'WARNING' }] },
-      { agentId: 'b', agentName: 'B', reviewed: true, findings: [{ file: 'x.ts', start_line: 1, title: 't', severity: 'WARNING' }] },
+      { agentId: 'a', agentName: 'A', findings: [fin('f1', 1, 't', 'WARNING')] },
+      { agentId: 'b', agentName: 'B', findings: [fin('f2', 1, 't', 'WARNING')] },
     ]);
-    expect(conflicts).toHaveLength(0);
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]!.conflict).toBe(false);
   });
 
   it('flags divergent severities on the same line', () => {
     const conflicts = computeConflicts([
-      { agentId: 'a', agentName: 'A', reviewed: true, findings: [{ file: 'x.ts', start_line: 1, title: 't', severity: 'CRITICAL' }] },
-      { agentId: 'b', agentName: 'B', reviewed: true, findings: [{ file: 'x.ts', start_line: 1, title: 't', severity: 'SUGGESTION' }] },
+      { agentId: 'a', agentName: 'A', findings: [fin('f1', 1, 't', 'CRITICAL')] },
+      { agentId: 'b', agentName: 'B', findings: [fin('f2', 1, 't', 'SUGGESTION')] },
     ]);
     expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]!.conflict).toBe(true);
   });
 });
 
@@ -359,10 +367,18 @@ d('A5 runs / observability (Testcontainers pg)', () => {
     await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
     await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
     const later = new Date(Date.now() + 60_000);
-    await pg.handle.db.insert(t.multiAgentRuns).values({ workspaceId, prId: pr.id, ranAt: later });
-    await pg.handle.db
-      .insert(t.agentRuns)
-      .values({ workspaceId, prId: pr.id, agentId: agent.id, status: 'running', ranAt: later });
+    const [mar] = await pg.handle.db
+      .insert(t.multiAgentRuns)
+      .values({ workspaceId, prId: pr.id, ranAt: later })
+      .returning();
+    await pg.handle.db.insert(t.agentRuns).values({
+      workspaceId,
+      prId: pr.id,
+      agentId: agent.id,
+      status: 'running',
+      ranAt: later,
+      multiAgentRunId: mar!.id,
+    });
 
     const run = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/multi-agent` })).json();
     expect(run.columns).toHaveLength(1);

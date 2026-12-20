@@ -3,37 +3,35 @@ import type { RunTrace, UnifiedDiff } from '@devdigest/shared';
 import type {
   AgentColumn,
   AgentStats,
-  Conflict,
   MultiAgentRun,
 } from '@devdigest/shared/contracts/observability';
 import { eq } from 'drizzle-orm';
 import * as t from '../../db/schema.js';
 import { parseUnifiedDiff } from '../../adapters/git/diff-parser.js';
-import { NotFoundError } from '../../platform/errors.js';
-import { ReviewService } from '../reviews/service.js';
+import { ConflictError, NotFoundError } from '../../platform/errors.js';
+import { ReviewService, findingRowToDto } from '../reviews/service.js';
 import { RunsRepository } from './repository.js';
 import { computeConflicts, type AgentFindingInput } from './conflicts.js';
 import { TrifectaDetector } from './trifecta.js';
-import { MEMBER_RUN_GRACE_MS } from './constants.js';
-import { sumCostsOrNull } from './helpers.js';
+import { TRIFECTA_AGENT_NAME } from './constants.js';
+import { sumKnownCosts } from './helpers.js';
 import { agentStats } from './stats.js';
 
 /**
  * A5 — runs service: Multi-Agent Review, Run-Trace passthrough (enriched), and
- * Per-agent Stats. Multi-agent COMPOSES A2's ReviewService (one run per agent),
- * fanned out in parallel through `container.jobs` (the p-queue, §6/§11). Each
- * agent still writes its own `agent_runs` row + ONE `run_traces` document; A5
- * then assembles N columns + computes conflicts. It does NOT mutate A2's review
- * pipeline (composition only).
+ * Per-agent Stats. A multi-run is ONE `ReviewService.runReview` call for all
+ * selected agents (they run in parallel in `executeRuns`); each run row is linked
+ * to the multi-run by `agent_runs.multi_agent_run_id`. It does NOT mutate A2's
+ * review pipeline (composition only).
  */
-
-type Severity = 'CRITICAL' | 'WARNING' | 'SUGGESTION';
 
 export class RunsService {
   private repo: RunsRepository;
   private agents: Container['agentsRepo'];
   private reviews: ReviewService;
   private trifecta: TrifectaDetector;
+  /** Tail of the start chain per PR, so "check no active multi-run + start one" is atomic. */
+  private startChains = new Map<string, Promise<unknown>>();
 
   constructor(private container: Container) {
     this.repo = new RunsRepository(container.db);
@@ -47,10 +45,10 @@ export class RunsService {
   // ===========================================================================
 
   /**
-   * Run every enabled agent (or an explicit subset) on a PR in PARALLEL via the
-   * JobRunner p-queue, plus the built-in Lethal-Trifecta detector. Persists a
-   * `multi_agent_runs` row; returns the assembled columns + conflicts. A partial
-   * failure in one agent does not abort the others (§11 resilience).
+   * Start one review run per selected agent (all enabled agents when none are
+   * named) on a PR, linked to one new multi-run, and return it with its columns
+   * `running`. The runs finish in the background. At most one multi-run per PR
+   * may be active (409 otherwise).
    */
   async runMultiAgent(
     workspaceId: string,
@@ -60,56 +58,46 @@ export class RunsService {
     const pull = await this.repo.getPull(workspaceId, prId);
     if (!pull) throw new NotFoundError('Pull request not found');
 
-    const targets =
-      opts.agentIds && opts.agentIds.length > 0
-        ? (
-            await Promise.all(opts.agentIds.map((id) => this.agents.getById(workspaceId, id)))
-          ).filter((a): a is NonNullable<typeof a> => !!a)
-        : await this.agents.listEnabled(workspaceId);
+    const targets = opts.agentIds
+      ? await Promise.all(
+          [...new Set(opts.agentIds)].map(async (id) => {
+            const agent = await this.agents.getById(workspaceId, id);
+            if (!agent) throw new NotFoundError('Agent not found', { agent_id: id });
+            return agent;
+          }),
+        )
+      : await this.agents.listEnabled(workspaceId);
 
-    // Record the multi-agent run BEFORE fan-out so members are runs at/after ranAt.
-    const mar = await this.repo.createMultiAgentRun(workspaceId, prId);
-
-    // Load the diff once for the trifecta detector (agents load their own).
-    const diff = await this.loadDiff(workspaceId, prId, pull.repoId);
-
-    // Fan-out: one ReviewService run per agent, enqueued on the shared p-queue.
-    // Each enqueued job runs A2's reviewer for a single agent → its own runId,
-    // agent_runs row, run_traces doc, and SSE stream (per-agent observability).
-    const jobs = targets.map((agent) =>
-      this.container.jobs
-        .enqueue(workspaceId, 'multi_agent_review', { workspaceId, prId, agentId: agent.id })
-        .then((j) => j.done)
-        .catch(() => undefined),
-    );
-
-    // The built-in detector runs alongside the LLM agents.
-    const trifectaP = (opts.includeTrifecta ?? true)
-      ? this.trifecta
-          .run(workspaceId, { prId, prNumber: pull.number, diff })
-          .catch(() => undefined)
-      : Promise.resolve(undefined);
-
-    await Promise.all([...jobs, trifectaP]);
-
-    return this.assembleMultiAgentRun(workspaceId, mar.id);
-  }
-
-  /** Register the job handler used by the fan-out (called once at module load). */
-  registerJobHandler(): void {
-    if (this.handlerRegistered) return;
-    this.handlerRegistered = true;
-    this.container.jobs.register('multi_agent_review', async (payload) => {
-      const p = payload as { workspaceId: string; prId: string; agentId: string };
-      const agent = await this.agents.getById(p.workspaceId, p.agentId);
-      if (!agent) return;
-      // Reuse A2's reviewer for exactly one agent (creates its own run + trace).
-      await this.reviews.runReview(p.workspaceId, p.prId, [agent]);
+    // shortcut: in-process lock, assumes one API instance (server/AGENTS.md), use a DB lock when there are several
+    const prev = this.startChains.get(prId) ?? Promise.resolve();
+    const started = prev.then(async () => {
+      const active = await this.repo.activeMultiAgentRunForPull(workspaceId, prId);
+      if (active) {
+        throw new ConflictError('A multi-agent review of this PR is already running', {
+          multi_agent_run_id: active,
+        });
+      }
+      const mar = await this.repo.createMultiAgentRun(workspaceId, prId);
+      await this.reviews.runReview(workspaceId, prId, targets, undefined, mar.id);
+      if (opts.includeTrifecta ?? true) {
+        const diff = await this.loadDiff(workspaceId, prId, pull.repoId);
+        await this.trifecta
+          .run(workspaceId, { prId, prNumber: pull.number, diff, multiAgentRunId: mar.id })
+          .catch(() => undefined);
+      }
+      return mar;
     });
+    const tail = started.catch(() => undefined);
+    this.startChains.set(prId, tail);
+    try {
+      const mar = await started;
+      return await this.assembleMultiAgentRun(workspaceId, mar.id);
+    } finally {
+      if (this.startChains.get(prId) === tail) this.startChains.delete(prId);
+    }
   }
-  private handlerRegistered = false;
 
-  /** Rebuild a MultiAgentRun (columns + conflicts) from persisted rows. */
+  /** Rebuild a MultiAgentRun (columns + groups) from persisted rows. */
   async assembleMultiAgentRun(workspaceId: string, marId: string): Promise<MultiAgentRun> {
     const mar = await this.repo.getMultiAgentRun(workspaceId, marId);
     if (!mar) throw new NotFoundError('Multi-agent run not found');
@@ -122,15 +110,17 @@ export class RunsService {
     return this.buildFromRun(workspaceId, mar);
   }
 
+  /** Id of the repo's most recently started multi-run, or null. */
+  async latestIdForRepo(workspaceId: string, repoId: string): Promise<{ id: string | null }> {
+    return { id: (await this.repo.latestMultiAgentRunIdForRepo(workspaceId, repoId)) ?? null };
+  }
+
   private async buildFromRun(
     workspaceId: string,
     mar: { id: string; prId: string; ranAt: Date },
   ): Promise<MultiAgentRun> {
     const pull = await this.repo.getPull(workspaceId, mar.prId);
-    // Member runs = agent_runs for this PR at/after the multi-agent run's ranAt
-    // (a small grace window absorbs clock skew between the INSERT and member rows).
-    const since = new Date(mar.ranAt.getTime() - MEMBER_RUN_GRACE_MS);
-    const runs = await this.repo.agentRunsForPullSince(mar.prId, since);
+    const runs = await this.repo.runsForMultiAgentRun(mar.id);
 
     // Match by run, not agent: a running agent must not show its previous run's findings.
     const reviewRows = await this.repo.reviewsForPull(mar.prId);
@@ -141,61 +131,54 @@ export class RunsService {
 
     for (const run of runs) {
       const agent = run.agentId ? await this.repo.getAgent(workspaceId, run.agentId) : undefined;
-      const agentName = agent?.name ?? (run.model === 'lethal-trifecta' ? 'Lethal-Trifecta' : 'Agent');
+      const agentName =
+        agent?.name ?? (run.model === 'lethal-trifecta' ? TRIFECTA_AGENT_NAME : 'Deleted agent');
+      const agentId = run.agentId ?? `builtin:${run.id}`;
+      const status = (run.status as AgentColumn['status'] | null) ?? 'done';
       const review = reviewByRun.get(run.id);
-      const findings = review?.findings ?? [];
+      const findings = status === 'done' ? (review?.findings ?? []).map(findingRowToDto) : [];
 
       columns.push({
         run_id: run.id,
-        agent_id: run.agentId ?? `builtin:${run.id}`,
+        agent_id: agentId,
         agent_name: agentName,
         provider: run.provider,
         model: run.model,
-        status: (run.status as AgentColumn['status']) ?? 'done',
+        status,
         verdict: review?.review.verdict ?? null,
         score: review?.review.score ?? null,
         summary: review?.review.summary ?? null,
         duration_ms: run.durationMs ?? null,
         cost_usd: run.costUsd ?? null,
-        findings: findings.map((f) => ({
-          id: f.id,
-          severity: f.severity as Severity,
-          category: f.category,
-          title: f.title,
-          file: f.file,
-          start_line: f.startLine,
-          kind: f.kind ?? 'finding',
-        })),
+        ran_at: run.ranAt.toISOString(),
+        error: run.error ?? null,
+        findings,
       });
 
-      conflictInputs.push({
-        agentId: run.agentId ?? `builtin:${run.id}`,
-        agentName,
-        reviewed: !!review,
-        findings: findings.map((f) => ({
-          file: f.file,
-          start_line: f.startLine,
-          title: f.title,
-          severity: f.severity as Severity,
-          rationale: f.rationale,
-        })),
-      });
+      if (status === 'done') {
+        conflictInputs.push({
+          agentId,
+          agentName,
+          findings: findings.filter((f) => !f.dismissed_at),
+        });
+      }
     }
 
-    const conflicts: Conflict[] = computeConflicts(conflictInputs);
-    const totalDuration = runs.reduce((n, r) => n + (r.durationMs ?? 0), 0);
-    const totalCost = sumCostsOrNull(runs.map((r) => r.costUsd));
+    const running = runs.some((r) => r.status === 'running');
 
     return {
       id: mar.id,
       pr_id: mar.prId,
       pr_number: pull?.number ?? null,
+      pr_title: pull?.title ?? null,
       ran_at: mar.ranAt.toISOString(),
       agent_count: columns.length,
-      total_duration_ms: totalDuration,
-      total_cost_usd: totalCost,
+      // The longest run; unknown while one is still running.
+      total_duration_ms:
+        running || runs.length === 0 ? null : Math.max(...runs.map((r) => r.durationMs ?? 0)),
+      total_cost_usd: sumKnownCosts(runs.map((r) => r.costUsd)),
       columns,
-      conflicts,
+      conflicts: computeConflicts(conflictInputs),
     };
   }
 

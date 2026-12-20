@@ -109,7 +109,7 @@ export class TrifectaDetector {
    */
   async run(
     workspaceId: string,
-    opts: { prId: string; prNumber?: number; diff: UnifiedDiff },
+    opts: { prId: string; prNumber?: number; diff: UnifiedDiff; multiAgentRunId?: string },
   ): Promise<{ runId: string; findings: Finding[] }> {
     const start = Date.now();
     const log: RunLogLine[] = [];
@@ -123,6 +123,7 @@ export class TrifectaDetector {
         prId: opts.prId,
         provider: 'builtin',
         model: 'lethal-trifecta',
+        multiAgentRunId: opts.multiAgentRunId ?? null,
         status: 'running',
         source: 'local',
       })

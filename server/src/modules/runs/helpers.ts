@@ -1,5 +1,4 @@
 import type { UnifiedDiff } from '@devdigest/shared';
-import type { Conflict } from '@devdigest/shared/contracts/observability';
 
 /**
  * A5 — runs module pure helpers (extracted from service/curator/conflicts/trifecta).
@@ -13,25 +12,28 @@ export function truncate(s: string, n: number): string {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 }
 
-// ---- Conflict scoring (conflicts.ts) ---------------------------------------
+// ---- Finding grouping (conflicts.ts) ---------------------------------------
 
-/** Bucket key for a contended location (file + line). */
-export function locKey(file: string, line: number): string {
-  return `${file}:${line}`;
+/** Lower-cased words of a title, split at every character that is not a letter or a digit. */
+function titleWords(title: string): Set<string> {
+  return new Set(title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
 }
 
-/** Contention score for ordering conflicts (more-divergent takes rank higher). */
-export function contention(c: Conflict): number {
-  const flagged = c.takes.filter((t) => t.verdict !== 'ignored').length;
-  const ignored = c.takes.length - flagged;
-  return Math.min(flagged, ignored) * 10 + flagged;
+/** Jaccard similarity of two titles' word sets (0 when both are empty). */
+export function titleSimilarity(a: string, b: string): number {
+  const wa = titleWords(a);
+  const wb = titleWords(b);
+  const common = [...wa].filter((w) => wb.has(w)).length;
+  const union = wa.size + wb.size - common;
+  return union === 0 ? 0 : common / union;
 }
 
 // ---- Cost / latency aggregation (service.ts) -------------------------------
 
-/** Sum a list of optional costs; null when ANY entry is null (cost unknown). */
-export function sumCostsOrNull(costs: (number | null | undefined)[]): number | null {
-  return costs.some((c) => c == null) ? null : costs.reduce<number>((n, c) => n + (c ?? 0), 0);
+/** Sum of the known costs; null only when no cost is known (an unknown cost is not 0). */
+export function sumKnownCosts(costs: (number | null | undefined)[]): number | null {
+  const known = costs.filter((c): c is number => c != null);
+  return known.length > 0 ? known.reduce((n, c) => n + c, 0) : null;
 }
 
 /** Arithmetic mean of a non-empty number list, else null. */

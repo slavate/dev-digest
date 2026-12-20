@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { RunTrace } from '@devdigest/shared';
@@ -10,10 +10,7 @@ import type { RunTrace } from '@devdigest/shared';
  * NOT mutate reviews/findings — A2 owns those writes); it only INSERTs into
  * `multi_agent_runs`, which is A5's table (§10).
  *
- * NOTE on `multi_agent_runs` shape: the canonical schema (F1) only carries
- * {id, workspace_id, pr_id, ran_at}. Member runs + conflicts are therefore
- * reconstructed by querying `agent_runs WHERE pr_id = ? AND ran_at >= mar.ran_at`
- * rather than denormalised columns — no schema change required (parallel rule #2).
+ * Members of a multi-run are the `agent_runs` rows with `multi_agent_run_id` = its id.
  */
 
 import type { AgentRunRow } from '../../db/rows.js';
@@ -91,13 +88,42 @@ export class RunsRepository {
 
   // ---- agent_runs (A2 writes; A5 reads/aggregates) -----------------------
 
-  /** Agent runs for a PR at-or-after a timestamp (the multi-agent run's members). */
-  async agentRunsForPullSince(prId: string, since: Date): Promise<AgentRunRow[]> {
+  /** The runs linked to a multi-run, in creation order. */
+  async runsForMultiAgentRun(marId: string): Promise<AgentRunRow[]> {
     return this.db
       .select()
       .from(t.agentRuns)
-      .where(and(eq(t.agentRuns.prId, prId), gte(t.agentRuns.ranAt, since)))
-      .orderBy(t.agentRuns.ranAt);
+      .where(eq(t.agentRuns.multiAgentRunId, marId))
+      .orderBy(t.agentRuns.ranAt, t.agentRuns.id);
+  }
+
+  /** Id of a multi-run of this PR that still has a `running` run, if any. */
+  async activeMultiAgentRunForPull(workspaceId: string, prId: string): Promise<string | undefined> {
+    const [row] = await this.db
+      .select({ id: t.multiAgentRuns.id })
+      .from(t.multiAgentRuns)
+      .innerJoin(t.agentRuns, eq(t.agentRuns.multiAgentRunId, t.multiAgentRuns.id))
+      .where(
+        and(
+          eq(t.multiAgentRuns.workspaceId, workspaceId),
+          eq(t.multiAgentRuns.prId, prId),
+          eq(t.agentRuns.status, 'running'),
+        ),
+      )
+      .limit(1);
+    return row?.id;
+  }
+
+  /** The repo's most recently started multi-run (workspace-scoped). */
+  async latestMultiAgentRunIdForRepo(workspaceId: string, repoId: string): Promise<string | undefined> {
+    const [row] = await this.db
+      .select({ id: t.multiAgentRuns.id })
+      .from(t.multiAgentRuns)
+      .innerJoin(t.pullRequests, eq(t.pullRequests.id, t.multiAgentRuns.prId))
+      .where(and(eq(t.multiAgentRuns.workspaceId, workspaceId), eq(t.pullRequests.repoId, repoId)))
+      .orderBy(desc(t.multiAgentRuns.ranAt))
+      .limit(1);
+    return row?.id;
   }
 
   async agentRunsForAgent(workspaceId: string, agentId: string): Promise<AgentRunRow[]> {
