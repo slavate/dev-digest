@@ -16,7 +16,7 @@ helper of the GitHub adapter, schema), both `vendor/shared` copies, `scripts/dev
 users need beyond it is decided after they have used it.
 
 **Left for a later iteration**
-- CircleCI, Jenkins and Generic CLI. Their cards are not shown until a generator for them exists.
+- CircleCI, Jenkins and Generic CLI. Their cards are shown as in the mockup but cannot be selected until a generator for them exists.
 - Updating several repositories at once, and detecting that an installation is outdated. Update CI config re-opens the wizard.
 - Tracking whether the export pull request is open, merged or closed.
 - Filters on the CI Runs page, and runs that are still in progress.
@@ -40,15 +40,15 @@ users need beyond it is decided after they have used it.
 
 **Wizard**
 - AC-1 [client] WHEN the user clicks **Add to CI** or **Add repository**, the client shall open the Export to CI dialog with the steps Target → Preview → Configure → Install, as in the mockups. (US-1)
-- AC-2 [client] The Target step shall show GitHub Actions as the only target, selected, and a select of the imported repositories, preselected to the active one. (US-1)
+- AC-2 [client] The Target step shall show the mockup's four target cards: GitHub Actions selected, CircleCI, Jenkins and Generic CLI disabled with "Not available yet"; and a select of the imported repositories, preselected to the active one. (US-1)
 - AC-3 IF the agent's provider is not `openrouter`, THEN the export buttons shall be disabled with an explanation, and the API shall reject the export. (US-1)
 - AC-4 [server] WHEN the client asks for a preview, the API shall return the files of the export and write nothing. (US-1)
 - AC-5 The files shall be `.devdigest/agents/<agent>.yaml`, `.devdigest/skills/<agent>/<skill>.md` for each enabled skill, an empty `.devdigest/memory.jsonl`, `.devdigest/runner/` and `.github/workflows/devdigest-review-<agent>.yml`. (US-1, US-3)
 - AC-6 [client] The Preview step shall list the files and show the selected one. Only the workflow text shall be editable; runner files shall be listed by name without content. A note shall say that a CI review has less context than a local one. (US-1)
-- AC-7 [client] The Configure step shall offer the triggers `opened` (on), `synchronize` (on) and `reopened` (off), at least one required; **Post results as** GitHub review (default, "recommended"), PR comment or exit code only; and the mockup's note on blocking merges. (US-1, US-6)
+- AC-7 [client] The Configure step shall offer the triggers `opened` (on), `synchronize` (on) and `reopened` (off), at least one required; **Secrets expected** with `OPENROUTER_API_KEY` ("ready" or "not set" as GitHub reports it, "not checked" when the token may not read secret names) and `GITHUB_TOKEN` (always "ready"); **Post results as** GitHub review (default, "recommended"), PR comment or exit code only; and the mockup's note on blocking merges. (US-1, US-6)
 - AC-8 [client] WHEN the user changes a trigger or the post mode, the workflow shall be regenerated; IF it has manual edits, THEN the client shall ask before dropping them. Edits that were kept shall be exported unchanged. (US-1)
-- AC-9 [client] The Install step shall offer **Open a PR with these files** and **Copy files as a zip**, remind the user to add `OPENROUTER_API_KEY` to the repository's Actions secrets (with a link), and warn that the prompt and skills become readable to everyone with access to the repository. (US-1)
-- AC-10 [server] WHEN the user installs through a PR, the API shall put all files into one commit on `devdigest/ci`, open a pull request against the default branch, record the installation and return the link. It shall never commit to the default branch. (US-2)
+- AC-9 [client] The Install step shall offer **Open a PR with these files** and **Copy files as a zip**, and warn that the prompt and skills become readable to everyone with access to the repository. (US-1)
+- AC-10 [server] WHEN the user installs through a PR, the API shall put all files into one commit on `devdigest/ci`, open a pull request against the default branch titled "Add DevDigest CI review: <agent name>", record the installation and return the link. It shall never commit to the default branch. (US-2)
 - AC-11 [server] WHERE a pull request from `devdigest/ci` is open, the commit shall be added to it; otherwise the branch shall start again from the current default branch. (US-2, US-3)
 - AC-12 WHEN the user chooses the zip, the client shall download the same files at the same paths, and the installation shall be recorded. (US-1)
 - AC-13 [client] After an install the dialog shall show the pull request link, the secret reminder, the check name for branch protection, and that reviews start after the merge. IF the install fails, THEN the dialog shall keep the user's choices, show GitHub's reason and still offer the zip. (US-1)
@@ -76,7 +76,7 @@ users need beyond it is decided after they have used it.
 - AC-29 [client] **Update CI config** shall open the same wizard with an installed repository preselected; installing replaces that agent's files there, including its workflow, and the wizard shall say so. WHERE the agent has no installation, the button shall be disabled. (US-5)
 
 **Setup**
-- AC-30 `scripts/dev.sh` shall build the runner; IF the build is missing, THEN the export shall fail with the command that builds it. The token hint in Settings shall list the needed rights: Contents, Pull requests and Workflows (write), Actions (read); for a classic token, the `workflow` scope. (US-1)
+- AC-30 `scripts/dev.sh` shall build the runner; IF the build is missing, THEN the export shall fail with the command that builds it. The token hint in Settings shall list the needed rights: Contents, Pull requests and Workflows (write), Actions and Secrets (read); for a classic token, the `workflow` scope. (US-1)
 
 ## Edge cases
 - EC-1 The agent's slug shall be fixed at its first export to a repository, so that a renamed agent keeps its files and check name. IF the name gives an empty slug or one taken by another agent in that repository, THEN a different unique slug shall be used. (US-3)
@@ -92,7 +92,7 @@ users need beyond it is decided after they have used it.
 
 ## Inputs and provenance
 - Request: the Export to CI user stories for Agent B (2026-12-19). Designs: `specs/designs/SPEC-05/*.png`; there is none for the CI Runs page.
-- User's decisions: several agents per repository, each with its own workflow file (2026-12-19); the other recommendations of the first draft accepted (2026-12-19); **keep the implementation very simple and iterate later** (2026-12-20). The requirements list of 2026-12-20 confirmed the scope and added three rules: other CI targets are shown only when their generators exist (AC-2), the worktree stays within `ci/`, its routes, CI Runs and the CI tab (AC-18, AC-19 need no runner change), and results arrive only through a verified channel (AC-21). The wish for simplicity replaces the first draft (commit 87ea654, 75 criteria) where they differ.
+- User's decisions: several agents per repository, each with its own workflow file (2026-12-19); the other recommendations of the first draft accepted (2026-12-19); **keep the implementation very simple and iterate later** (2026-12-20). The requirements list of 2026-12-20 confirmed the scope and added three rules: other CI targets are shown only when their generators exist (AC-2; changed on 2026-12-20 after the user's design review: the cards are shown, disabled), the worktree stays within `ci/`, its routes, CI Runs and the CI tab (AC-18, AC-19 need no runner change), and results arrive only through a verified channel (AC-21). The wish for simplicity replaces the first draft (commit 87ea654, 75 criteria) where they differ.
 - Not in the mockups: the CI Runs page (AC-24, AC-25), the repository select (AC-2), the notes in AC-6 and AC-9, the success screen (AC-13), the version, "Waiting for first run" (AC-26) and the run list (AC-27).
 - Differs from the request or mockups: one target card instead of four; one workflow file per agent instead of `devdigest-review.yml`; the runner command and Node 22; the number of files includes the runner.
 - Code: `server/src/modules/ci/*` (already does AC-14, the fork and base-commit parts of AC-16, the missing-build error of AC-30), `server/src/adapters/github/octokit.ts` `commitFiles`, `agent-runner/src/{manifest,run,skills,artifact}.ts` (read, not changed), `server/src/db/schema/{ci,runs}.ts`, `AgentEditor.tsx` (the Config tab stays mounted, the reason for the last part of AC-28), `client/src/vendor/ui/ExportWizardSteps.tsx`, `client/messages/en/ci.json`.
