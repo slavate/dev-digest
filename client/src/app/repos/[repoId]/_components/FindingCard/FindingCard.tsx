@@ -67,7 +67,10 @@ export function FindingCard({
         </div>
         <div style={s.headerMain}>
           <div style={s.titleRow}>
-            <span style={s.title(muted, dismissed)}>{f.title}</span>
+            {/* No onClick: the click (mouse, Enter or Space) bubbles to the header, which toggles once. */}
+            <button type="button" aria-expanded={expanded} style={s.title(muted, dismissed)}>
+              {f.title}
+            </button>
             <CategoryTag category={f.category as Category} />
             {accepted && <span style={s.acceptedTag}>{t("finding.accepted")}</span>}
             {dismissed && <span style={s.dismissedTag}>{t("finding.dismissed")}</span>}

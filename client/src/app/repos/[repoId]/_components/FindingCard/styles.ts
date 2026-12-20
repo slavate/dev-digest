@@ -35,6 +35,12 @@ export const s = {
     flexWrap: "wrap",
   } satisfies CSSProperties,
   title: (muted: boolean, dismissed: boolean): CSSProperties => ({
+    padding: 0,
+    border: "none",
+    background: "none",
+    fontFamily: "inherit",
+    textAlign: "left",
+    cursor: "pointer",
     fontSize: 14,
     fontWeight: 600,
     color: muted ? "var(--text-muted)" : "var(--text-primary)",

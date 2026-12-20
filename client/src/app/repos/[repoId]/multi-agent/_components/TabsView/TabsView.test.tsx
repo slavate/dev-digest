@@ -179,8 +179,10 @@ describe("TabsView", () => {
     const expander = screen.getByRole("button", { name: /Title f2/ });
     expander.focus();
     expect(expander).toHaveFocus();
+    expect(expander).toHaveAttribute("aria-expanded", "false");
     await user.keyboard("{Enter}");
     expect(screen.getByText("Why f2")).toBeInTheDocument();
+    expect(expander).toHaveAttribute("aria-expanded", "true");
   });
 
   it("untrusted: rationale, suggestion and summary with HTML create no elements", () => {
