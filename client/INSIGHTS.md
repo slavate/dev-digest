@@ -23,9 +23,13 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## What Doesn't Work
 
+- 2026-12-20 — In the agent editor a page-wide `textarea` or button selector can hit the Config tab from any other tab, because Config stays mounted while hidden (a browser script typed into the agent's system prompt instead of the export wizard) — `AgentEditor.tsx` — scope browser scripts and RTL queries to `[role=dialog]` or to the visible tab.
+
 - 2026-11-30 — Checking dialog focus from a CDP script with `element.click()` gives a false failure: a programmatic click doesn't focus the button, so focus "returns" to `<body>` after close; jsdom also doesn't move focus on Tab — `vendor/ui/kit/Modal.tsx` `useDialogKeyboard` — focus the opener and send a real Enter key; check Tab trapping with real key events in a browser.
 
 ## Codebase Patterns
+
+- 2026-12-20 — A page that must read fresh data every time it opens does not do so by default: the global `staleTime` (30 s, `src/lib/providers.tsx`) serves the cache when the page is reopened — `src/lib/hooks/ci.ts` `ciRunsQueryOptions` — set `refetchOnMount: "always"` on that query instead of lowering the global value.
 
 - 2026-12-13 — Supersedes 2026-12-13 ("Compare v<n>" only on `/eval/[agentId]`): the button is removed everywhere at the user's request, together with `EvalAgentSummary.compare`; a changed agent is run with Run all evals on its Evals tab, then compared and promoted from Recent runs on `/eval/[agentId]`; the dashboard cards show only value, change and trend line, as in `specs/designs/SPEC-03/dashboard-agent.png` — `AgentDashboardView.tsx`, `MetricCards.tsx` — don't bring them back from SPEC-03 (AC-51, AC-54, AC-72).
 

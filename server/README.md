@@ -73,7 +73,7 @@ flowchart TB
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /pulls/:id/intent(/refresh) · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id · /runs/:id/(events|trace)"]
     runs["runs<br/>/pulls/:id/multi-agent-run · /pulls/:id/multi-agent · /multi-agent-runs/:id<br/>/agents/:id/stats · /memory/curate"]
-    ci["ci<br/>/agents/:id/export-ci · /ci-installations · /ci-runs(/ingest)"]
+    ci["ci<br/>/agents/:id/export-ci · /ci-installations · /ci-runs · /ci-secret"]
   end
   subgraph Eval["Eval pipeline"]
     evalMod["eval<br/>/agents/:id/(eval-cases|eval-cases/validate|eval-runs|eval-summary|eval-compare) · /eval-cases/:id(/run)<br/>/eval-runs/:id(/cancel|/promote) · /findings/:id/eval-prefill · /reviews/:id/eval-case-links<br/>/eval/(overview|run-all-preview|run-all)"]

@@ -138,6 +138,8 @@ export interface CommitFilesPayload {
   base: string;
   message: string;
   files: CommitFile[];
+  /** Start `branch` from `base` even if it already exists (force-moves it). */
+  reset?: boolean;
 }
 
 export interface GitHubClient {

@@ -29,6 +29,7 @@ flowchart TD
 
   AGENTS["/agents<br/>list + empty state"] --> AGENT["/agents/:id<br/>same list + editor<br/>(config · skills · evals; stats/ci soon)"]
   EVAL["/eval · /eval/:agentId<br/>eval dashboards · compare"]
+  CIRUNS["/ci-runs<br/>CI runs of every agent"]
   SKILLS["/skills<br/>skill cards · import"]
   CONV["/repos/:repoId/conventions<br/>extracted candidates → repo-conventions skill"]
   SETTINGS["/settings/:section<br/>API keys · models"]
@@ -39,6 +40,7 @@ flowchart TD
   SKILLS -->|"/skills · /skills/:id · /skills/:id/versions"| API
   CONV -->|"/repos/:id/conventions · /conventions/:id<br/>POST /repos/:id/conventions/extract · /skills"| API
   SETTINGS -->|"/settings · /providers"| API
+  CIRUNS -->|"GET /ci-runs (reads GitHub)"| API
   AGENT -->|"/agents/:id/eval-(cases|runs|summary|compare)"| API
   EVAL -->|"/eval/overview · /eval/run-all · /agents/:id/eval-(summary|runs|compare)"| API
 ```

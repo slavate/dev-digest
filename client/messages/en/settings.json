@@ -12,7 +12,7 @@
     "openrouterLabel": "OpenRouter API key",
     "openrouterHint": "One key, many cheap models (DeepSeek/GLM/MiniMax). Used by CI reviewers + openrouter agents.",
     "githubLabel": "GitHub PAT (fine-grained)",
-    "githubHint": "Contents (read), Pull requests (read+write), Metadata (read), Actions (read).",
+    "githubHint": "Contents (read, and write for CI export), Pull requests (read+write), Workflows (write, for CI export), Metadata (read), Actions (read), Secrets (read, to show whether the CI key is set). A classic token needs the workflow scope.",
     "placeholder": "•••• stored via SecretsProvider (.env)",
     "testConnection": "Test connection",
     "testing": "Testing…",

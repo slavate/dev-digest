@@ -38,6 +38,9 @@ export function ConfigTab({ agent }: { agent: Agent }) {
     setEnabled(agent.enabled);
   }, [agent.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The CI tab saves ci_fail_on on its own: follow it, or the next Config save would bring the old value back (AC-28).
+  React.useEffect(() => setCiFailOn(agent.ci_fail_on), [agent.ci_fail_on]);
+
   const { data: models } = useProviderModels(provider);
   // Show the price (USD per 1M in/out tokens) in the label when the provider
   // exposes it (OpenRouter) so a cheap model is easy to pick; value stays the id.
