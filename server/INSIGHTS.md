@@ -47,6 +47,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-11-20 — `PromptCache` in `platform/model-router.ts` defaults to `now = () => 0`, so entries never expire — pass a real clock if you ever wire it.
 
 ## Tool & Library Notes
+- 2026-12-20 — GitHub answers 404 both for "does not exist" and for "this token cannot see the repository", so mapping a bare 404 to "not set" or "no runs" hides lost access — `modules/ci/actions-client.ts` `listWorkflowRuns`, `hasSecret` — on 404 call `repos.get` and let its error through.
+- 2026-12-20 — Two branches that each generate a migration collide on the same number; regenerating yours after a rebase gives it a new `when`, and a dev DB that already ran the old file then fails on "column already exists", because the Drizzle migrator only compares `when` with the newest applied `created_at` — `src/db/migrations/meta/_journal.json`, `0017_round_mystique.sql` — keep main's files, run `pnpm db:generate` again, and test `db:migrate` on a schema copy of the dev DB before touching the real one.
 - 2026-12-20 — Route rate limits do nothing in normal it-tests: the plugin is registered only when `nodeEnv !== 'test'`, so a route's `config.rateLimit` is silently ignored — `src/app.ts` `buildApp`, `test/runs.it.test.ts` "NFR-7" — build the app with `NODE_ENV=production` config to test a 429.
 - 2026-12-13 — Fastify gives a POST without a body `null`, not `undefined`, so a body schema with `.optional()` answers 422 — `modules/eval/routes.ts` `POST /agents/:id/eval-runs` — use `.nullish()` for an optional body.
 - 2026-12-13 — `pnpm typecheck` does not check `server/test/**` (tsconfig `include` is `src/**/*.ts`), so a test with wrong contract types still passes both typecheck and vitest — `server/tsconfig.json` — parse fixtures with the Zod contract when the shape matters.
@@ -84,6 +86,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 ## Session Notes
 
 ## Open Questions
+
+- 2026-12-20 — Supersedes 2026-12-19 (second exported agent breaks the runner): resolved by SPEC-05 without touching the runner — every agent has its own workflow file, which restores `.devdigest/` from the PR's base commit and deletes every other manifest before the runner starts — `modules/ci/generators.ts` `workflowYaml` — keep that step: without it the runner sees several manifests and fails, and a PR could change its own reviewer.
 
 - 2026-12-19 — Exporting a second agent (or a renamed one) to the same repo adds a second YAML to `.devdigest/agents/`, and the runner fails every PR unless it finds exactly one; `commitFiles` cannot delete the old file — `modules/ci/service.ts` `export`, `agent-runner/src/manifest.ts` `findManifestPath` — open, found by reading: make the runner accept several manifests (upstream `lesson-7-lab/multiagents-finish` does) before offering multi-agent export.
 
