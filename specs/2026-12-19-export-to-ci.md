@@ -1,6 +1,6 @@
 # Spec: Export to CI
 Spec ID: SPEC-05
-Status: draft
+Status: approved
 Supersedes: none
 
 ## Problem and user
